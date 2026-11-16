@@ -10,9 +10,14 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 from kiteconnect import KiteConnect
+
+# Load a developer's local .env without overriding variables supplied by the
+# shell or hosting platform. The .env file is ignored by Git.
+load_dotenv(override=False)
 
 APP_TITLE = "India Paper Trader - Kite Auth"
 app = FastAPI(title=APP_TITLE, docs_url=None, redoc_url=None)
