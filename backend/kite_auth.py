@@ -15,6 +15,8 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 from kiteconnect import KiteConnect
 
+from paper.config import load_risk_config
+
 # Load a developer's local .env without overriding variables supplied by the
 # shell or hosting platform. The .env file is ignored by Git.
 load_dotenv(override=False)
@@ -74,7 +76,16 @@ def _session_exists() -> bool:
 
 @app.get("/health")
 def health() -> dict[str, str | bool]:
-    return {"status": "ok", "service": "kite-auth", "paper_mode": True, "live_orders_enabled": False}
+    try:
+        config = load_risk_config()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail="Unsafe paper-trading configuration") from exc
+    return {
+        "status": "ok",
+        "service": "kite-auth",
+        "paper_mode": config.paper_mode,
+        "live_orders_enabled": config.live_orders_enabled,
+    }
 
 
 @app.get("/kite/login")
