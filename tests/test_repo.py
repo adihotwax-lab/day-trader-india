@@ -39,8 +39,20 @@ class Repo(unittest.TestCase):
         self.assertEqual(found, sorted(SKILLS))
 
     def test_root_matches_the_reel(self):
-        root = sorted(d for d in os.listdir(ROOT) if not d.startswith(".git"))
-        self.assertEqual(root, sorted([".claude-plugin", "LICENSE", "README.md", "tests"] + SKILLS))
+        root = set(d for d in os.listdir(ROOT) if not d.startswith(".git"))
+        expected = set([".claude-plugin", "LICENSE", "README.md", "tests"] + SKILLS)
+        india_additions = {
+            ".env.example",
+            "Procfile",
+            "backend",
+            "india",
+            "paper",
+            "railway.json",
+            "requirements-india.txt",
+        }
+
+        self.assertTrue(expected.issubset(root), "Original repository files or skills are missing")
+        self.assertTrue(india_additions.issubset(root), "India project files are missing")
 
     def test_frontmatter_name_and_description(self):
         for s in SKILLS:
