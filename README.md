@@ -152,6 +152,23 @@ for the 60 days to October 19 2026, the 10:15 AM opening-range scan, Yahoo's
 TSLA headlines that morning, the House Clerk's 2026 index, real PTR text and
 real XBRL facts. They reproduce every number in the example above.
 
+## India (NSE) desk
+
+This fork adds `/trader-india`, a paper-only research desk for NSE: a daily
+NIFTY 50 scan, the 15-minute opening-range breakout on 5-minute bars in IST,
+a 60-session replay with Zerodha intraday charges, and NSE headlines. Data
+comes from Yahoo Finance (free) or Zerodha Kite Connect (market data only).
+It refuses to run unless `PAPER_MODE=true` and `LIVE_ORDERS_ENABLED=false`.
+
+```bash
+python3 trader-india/nse.py daily
+python3 trader-india/nse.py orb
+python3 trader-india/nse.py backtest --days 60
+python3 trader-india/nse.py news --symbols RELIANCE,TCS
+```
+
+See `trader-india/SKILL.md` for the rule, the feeds and the Kite login.
+
 ## Fine print
 
 **Not financial advice.** This is software that reads public data and does

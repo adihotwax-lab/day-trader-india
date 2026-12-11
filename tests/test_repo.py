@@ -14,6 +14,8 @@ ABOUT = ("11 Claude skills for day trading: scan thousands of charts, track brea
 # skills on the way to an order carry the safety block
 ORDER_PATH = ["trader-scanner", "trader-entry", "trader-exit", "trader-timemachine", "trader-budget",
               "trader-pelosi", "trader-risk", "trader-broker", "trader-alerts"]
+# the India fork's own skill, beside the eleven
+INDIA_SKILLS = ["trader-india"]
 V1_ONLY = ["trader-copycat", "trader-screener", "trader-tax", "trader-rebalance"]
 
 
@@ -36,11 +38,11 @@ class Repo(unittest.TestCase):
     def test_eleven_skill_folders_at_the_root(self):
         found = sorted(d for d in os.listdir(ROOT)
                        if os.path.isfile(os.path.join(ROOT, d, "SKILL.md")))
-        self.assertEqual(found, sorted(SKILLS))
+        self.assertEqual(found, sorted(SKILLS + INDIA_SKILLS))
 
     def test_root_matches_the_reel(self):
         root = set(d for d in os.listdir(ROOT) if not d.startswith(".git"))
-        expected = set([".claude-plugin", "LICENSE", "README.md", "tests"] + SKILLS)
+        expected = set([".claude-plugin", "LICENSE", "README.md", "tests"] + SKILLS + INDIA_SKILLS)
         india_additions = {
             ".env.example",
             "Procfile",
@@ -55,7 +57,7 @@ class Repo(unittest.TestCase):
         self.assertTrue(india_additions.issubset(root), "India project files are missing")
 
     def test_frontmatter_name_and_description(self):
-        for s in SKILLS:
+        for s in SKILLS + INDIA_SKILLS:
             fm, text = frontmatter(os.path.join(ROOT, s, "SKILL.md"))
             self.assertIn("name: %s\n" % s, fm + "\n", s)
             self.assertRegex(fm, r"description: ", s)
@@ -63,7 +65,7 @@ class Repo(unittest.TestCase):
             self.assertGreater(len(text.splitlines()), 60, s)
 
     def test_order_path_skills_carry_the_safety_rule(self):
-        for s in ORDER_PATH:
+        for s in ORDER_PATH + INDIA_SKILLS:
             _, text = frontmatter(os.path.join(ROOT, s, "SKILL.md"))
             low = " ".join(text.lower().split())
             self.assertIn("not financial advice", low, s)

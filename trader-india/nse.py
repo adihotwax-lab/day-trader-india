@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+"""NSE day-trading research, paper only. Never places an order.
+
+    python3 trader-india/nse.py daily                        # trend, momentum, RSI for the NIFTY 50
+    python3 trader-india/nse.py orb                          # today's 15-minute opening-range breakouts
+    python3 trader-india/nse.py orb --date 2026-12-11 --at 10:00
+    python3 trader-india/nse.py backtest --days 60           # replay the ORB rule over ~60 sessions
+    python3 trader-india/nse.py news --symbols RELIANCE,TCS  # Yahoo headlines
+    python3 trader-india/nse.py orb --record                 # log signals to the paper ledger
+
+Common flags: --feed yahoo|kite, --symbols A,B or --universe-file F, --json,
+--no-write (results go to trader/india-*.json otherwise).
+"""
+from __future__ import annotations
+import argparse
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, time, timedelta
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from india.backtest import ORBRules, first_signal, portfolio, simulate_day, summarize  # noqa: E402
+from india.feeds import FeedError, UA, get_feed, group_by_day, yahoo_symbol  # noqa: E402
+from india.market_calendar import IST  # noqa: E402
+from india.universe import INDICES, load_symbols  # noqa: E402
+from paper.config import load_risk_config  # noqa: E402
+
+OUT_DIR = "trader"
+WORKERS = 6
+
+
+def fetch_all(feed, symbols, interval, days):
+    def one(sym):
+        try:
+            return sym, feed.bars(sym, interval, days), None
+        except (FeedError, ValueError) as e:
+            return sym, None, str(e)
+    with ThreadPoolExecutor(WORKERS) as pool:
+        results = list(pool.map(one, symbols))
+    data = {s: b for s, b, e in results if b}
+    failed = {s: e for s, b, e in results if e or not b}
+    return data, failed
+
+
+def write_out(name, payload, args):
+    if args.no_write:
+        return
+    os.makedirs(OUT_DIR, exist_ok=True)
+    path = os.path.join(OUT_DIR, "india-%s.json" % name)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, indent=2, default=str)
+    if not args.json:
+        print("\nWrote %s" % path)
+
+
+def pct(a, b):
+    return (a / b - 1) * 100 if b else 0.0
+
+
+def rsi(closes, n=14):
+    if len(closes) <= n:
+        return None
+    gains = losses = 0.0
+    for i in range(1, n + 1):
+        d = closes[i] - closes[i - 1]
+        gains += max(d, 0)
+        losses += max(-d, 0)
+    ag, al = gains / n, losses / n
+    for i in range(n + 1, len(closes)):
+        d = closes[i] - closes[i - 1]
+        ag = (ag * (n - 1) + max(d, 0)) / n
+        al = (al * (n - 1) + max(-d, 0)) / n
+    return 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
+
+
+def sma(xs, n):
+    return sum(xs[-n:]) / n if len(xs) >= n else None
+
+
+# ------------------------------------------------------------------ daily
+
+def daily_row(sym, bars):
+    bars = [b for b in bars if b.complete] or bars
+    closes = [b.close for b in bars]
+    vols = [b.volume for b in bars]
+    if len(closes) < 21:
+        return None
+    last = closes[-1]
+    s20, s50 = sma(closes, 20), sma(closes, 50)
+    r = rsi(closes)
+    tags = []
+    if last >= max(closes[-21:-1]):
+        tags.append("20d-high breakout")
+    if last <= min(closes[-21:-1]):
+        tags.append("20d-low breakdown")
+    if s20 and closes[-2] < sma(closes[:-1], 20) <= last:
+        tags.append("reclaimed 20DMA")
+    if r is not None and r < 30:
+        tags.append("oversold")
+    if r is not None and r > 70:
+        tags.append("overbought")
+    avg_vol = sum(vols[-21:-1]) / 20 if len(vols) > 21 else 0
+    return {
+        "symbol": sym, "date": bars[-1].local_timestamp().date().isoformat(), "close": round(last, 2),
+        "chg_1d": round(pct(last, closes[-2]), 2), "chg_5d": round(pct(last, closes[-6]), 2),
+        "chg_20d": round(pct(last, closes[-21]), 2),
+        "vs_20dma": round(pct(last, s20), 2) if s20 else None,
+        "vs_50dma": round(pct(last, s50), 2) if s50 else None,
+        "rsi14": round(r, 1) if r is not None else None,
+        "vol_x": round(vols[-1] / avg_vol, 2) if avg_vol else None,
+        "tags": tags,
+    }
+
+
+def cmd_daily(args, feed):
+    symbols = load_symbols(args.symbols, args.universe_file)
+    data, failed = fetch_all(feed, list(INDICES) + symbols, "1d", 120)
+    rows = [r for r in (daily_row(s, data[s]) for s in data) if r]
+    idx = [r for r in rows if r["symbol"] in INDICES]
+    stocks = sorted((r for r in rows if r["symbol"] not in INDICES), key=lambda r: -r["chg_1d"])
+    breadth = {
+        "advancers": sum(r["chg_1d"] > 0 for r in stocks), "decliners": sum(r["chg_1d"] < 0 for r in stocks),
+        "above_20dma": sum((r["vs_20dma"] or 0) > 0 for r in stocks),
+        "above_50dma": sum((r["vs_50dma"] or 0) > 0 for r in stocks), "stocks": len(stocks),
+    }
+    payload = {"mode": "daily", "feed": feed.name, "generated": datetime.now(IST).isoformat(),
+               "indices": idx, "breadth": breadth, "stocks": stocks, "failed": failed}
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        print("Daily scan (%s feed), closes through %s" % (feed.name, stocks[0]["date"] if stocks else "?"))
+        for r in idx:
+            print("  %-10s %10.2f  1d %+6.2f%%  5d %+6.2f%%  20d %+6.2f%%  vs20DMA %+5.2f%%  vs50DMA %+5.2f%%  RSI %s"
+                  % (r["symbol"], r["close"], r["chg_1d"], r["chg_5d"], r["chg_20d"], r["vs_20dma"] or 0,
+                     r["vs_50dma"] or 0, r["rsi14"]))
+        b = breadth
+        print("  Breadth: %d up / %d down, %d of %d above 20DMA, %d above 50DMA"
+              % (b["advancers"], b["decliners"], b["above_20dma"], b["stocks"], b["above_50dma"]))
+        print("\n  %-11s %9s %7s %7s %7s %7s %6s %5s  %s" % ("symbol", "close", "1d%", "5d%", "20d%", "v20DMA", "RSI", "volx", "tags"))
+        for r in stocks[: args.show] + (stocks[-args.show:] if len(stocks) > 2 * args.show else stocks[args.show:]):
+            print("  %-11s %9.2f %+7.2f %+7.2f %+7.2f %+7.2f %6s %5s  %s" % (
+                r["symbol"], r["close"], r["chg_1d"], r["chg_5d"], r["chg_20d"], r["vs_20dma"] or 0,
+                r["rsi14"], r["vol_x"], ", ".join(r["tags"])))
+        tagged = [r for r in stocks if r["tags"]]
+        if tagged:
+            print("\n  Setups:")
+            for r in tagged:
+                print("    %-11s %s" % (r["symbol"], ", ".join(r["tags"])))
+        if failed:
+            print("\n  Failed: %s" % ", ".join("%s (%s)" % kv for kv in failed.items()))
+    write_out("daily", payload, args)
+    return 0 if stocks else 1
+
+
+# ------------------------------------------------------------------ orb
+
+def rules_from(args):
+    cfg = load_risk_config()  # fails closed unless PAPER_MODE=true and LIVE_ORDERS_ENABLED=false
+    return ORBRules(stop=args.stop, target_r=args.target_r, slippage_bps=args.slippage_bps,
+                    allow_short=not args.long_only, capital_inr=cfg.starting_capital_inr,
+                    risk_pct=cfg.risk_per_trade_pct,
+                    no_entries_after=datetime.strptime(args.no_entries_after, "%H:%M").time(),
+                    flat_by=datetime.strptime(args.flat_by, "%H:%M").time()), cfg
+
+
+def cmd_orb(args, feed):
+    rules, cfg = rules_from(args)
+    symbols = load_symbols(args.symbols, args.universe_file)
+    data, failed = fetch_all(feed, list(INDICES) + symbols, "5m", 5)
+    now = datetime.now(IST)
+    days = sorted({d for bars in data.values() for d in group_by_day(bars)})
+    if not days:
+        print("No 5-minute bars came back.", file=sys.stderr)
+        return 1
+    day = date.fromisoformat(args.date) if args.date else days[-1]
+    at = datetime.strptime(args.at, "%H:%M").time() if args.at else None
+    cutoff = datetime.combine(day, at or time(15, 30), tzinfo=IST)
+    if cutoff > now:
+        cutoff = now
+    session_over = now >= datetime.combine(day, time(15, 30), tzinfo=IST)
+
+    index_move = {}
+    hits, quiet = [], 0
+    for sym, bars in data.items():
+        day_bars = group_by_day(bars).get(day, [])
+        seen = [b for b in day_bars if b.complete and b.local_timestamp() + timedelta(minutes=5) <= cutoff]
+        if sym in INDICES:
+            if seen:
+                index_move[sym] = round(pct(seen[-1].close, day_bars[0].open), 2)
+            continue
+        if len(seen) < 4:
+            continue
+        found = first_signal(sym, seen, rules)
+        if not found:
+            quiet += 1
+            continue
+        sig, _ = found
+        trade = simulate_day(sym, day_bars, rules) if session_over and not at else None
+        hits.append({
+            "symbol": sym, "side": sig.side, "signal_bar_close": (sig.timestamp + timedelta(minutes=5)).strftime("%H:%M"),
+            "close": round(sig.entry_reference, 2), "range_high": sig.opening_range_high,
+            "range_low": sig.opening_range_low,
+            "beyond_pct": round(pct(sig.entry_reference, sig.opening_range_high) if sig.side == "LONG"
+                                else pct(sig.opening_range_low, sig.entry_reference), 2),
+            "range_pct": round(pct(sig.opening_range_high, sig.opening_range_low), 2),
+            "day_chg_pct": round(pct(seen[-1].close, day_bars[0].open), 2),
+            "outcome": trade.to_dict() if trade else None,
+        })
+    hits.sort(key=lambda h: (h["signal_bar_close"], h["symbol"]))
+    payload = {"mode": "orb", "feed": feed.name, "day": day.isoformat(), "cut_at": cutoff.strftime("%H:%M"),
+               "session_over": session_over, "indices": index_move, "rules": {k: str(v) for k, v in vars(rules).items()},
+               "hits": hits, "no_signal": quiet, "failed": failed}
+
+    if args.record:
+        from paper.ledger import PaperLedger
+        ledger = PaperLedger(os.getenv("PAPER_LEDGER_PATH", "data/paper_ledger.sqlite3"))
+        recorded = 0
+        for h in hits[: cfg.max_trades_per_day]:
+            o = h["outcome"]
+            side = "BUY" if h["side"] == "LONG" else "SELL"
+            qty = o["qty"] if o else 1
+            recorded += ledger.record_fill("orb:%s:%s:entry" % (day, h["symbol"]), h["symbol"], side, qty, h["close"])
+            if o:
+                ledger.record_fill("orb:%s:%s:exit" % (day, h["symbol"]), h["symbol"],
+                                   "SELL" if side == "BUY" else "BUY", qty, o["exit"])
+        payload["paper_recorded"] = recorded
+
+    if args.json:
+        print(json.dumps(payload, indent=2, default=str))
+    else:
+        print("Opening-range breakouts, %s up to %s IST (%s feed). Range 09:15-09:30, 5-minute closes."
+              % (day, cutoff.strftime("%H:%M"), feed.name))
+        print("  Indices from the open: " + ", ".join("%s %+.2f%%" % kv for kv in index_move.items()))
+        print("  %d breakouts, %d without one, %d failed\n" % (len(hits), quiet, len(failed)))
+        print("  %-11s %-5s %5s %9s %9s %9s %6s %6s  %s" % ("symbol", "side", "bar", "close", "OR high", "OR low",
+                                                         "past%", "day%", "how it played out" if hits and hits[0]["outcome"] else ""))
+        for h in hits:
+            o = h["outcome"]
+            how = ("%s at %s %.2f, %+.2fR net, INR %+.0f on %d sh" % (o["outcome"], o["exit_time"], o["exit"],
+                                                                       o["r_net"], o["net_inr"], o["qty"])) if o else ""
+            print("  %-11s %-5s %5s %9.2f %9.2f %9.2f %6.2f %+6.2f  %s" % (
+                h["symbol"], h["side"], h["signal_bar_close"], h["close"], h["range_high"], h["range_low"],
+                h["beyond_pct"], h["day_chg_pct"], how))
+        done = [h["outcome"] for h in hits if h["outcome"]]
+        if done:
+            from india.backtest import Trade
+            s = summarize([Trade(**o) for o in done])
+            print("\n  If every signal was taken: %d trades, win %.1f%%, avg %+.2fR net, INR %+.0f after INR %.0f costs"
+                  % (s["trades"], s["win_rate"], s["avg_r_net"], s["net_inr"], s["costs_inr"]))
+        if "paper_recorded" in payload:
+            print("  Paper ledger: %d new simulated entries recorded" % payload["paper_recorded"])
+    write_out("orb", payload, args)
+    return 0 if hits else 1
+
+
+# ------------------------------------------------------------------ backtest
+
+def cmd_backtest(args, feed):
+    rules, cfg = rules_from(args)
+    symbols = load_symbols(args.symbols, args.universe_file)
+    data, failed = fetch_all(feed, symbols, "5m", args.days)
+    trades = []
+    sessions = set()
+    for sym, bars in data.items():
+        for day, day_bars in group_by_day(bars).items():
+            sessions.add(day)
+            t = simulate_day(sym, day_bars, rules)
+            if t:
+                trades.append(t)
+    trades.sort(key=lambda t: (t.day, t.entry_time, t.symbol))
+    taken = portfolio(trades, cfg.max_trades_per_day)
+
+    def bucket(t):
+        h, m = map(int, t.entry_time.split(":"))
+        return "09:35-10:00" if h * 60 + m <= 600 else "10:05-11:00" if h * 60 + m <= 660 else "after 11:00"
+    groups = {
+        "all signals": trades, "capped account (first %d a day)" % cfg.max_trades_per_day: taken,
+        "long": [t for t in trades if t.side == "LONG"], "short": [t for t in trades if t.side == "SHORT"],
+    }
+    for b in ("09:35-10:00", "10:05-11:00", "after 11:00"):
+        groups["entry " + b] = [t for t in trades if bucket(t) == b]
+    by_symbol = {}
+    for t in trades:
+        by_symbol.setdefault(t.symbol, []).append(t)
+    sym_stats = sorted(((s, summarize(ts)) for s, ts in by_symbol.items()), key=lambda kv: -kv[1]["net_inr"])
+    payload = {"mode": "backtest", "feed": feed.name, "sessions": len(sessions),
+               "from": min(sessions).isoformat() if sessions else None,
+               "to": max(sessions).isoformat() if sessions else None,
+               "rules": {k: str(v) for k, v in vars(rules).items()},
+               "groups": {k: summarize(v) for k, v in groups.items()},
+               "by_symbol": dict(sym_stats), "trades": [t.to_dict() for t in trades], "failed": failed}
+    if args.json:
+        print(json.dumps(payload, indent=2, default=str))
+    else:
+        print("ORB replay, %d sessions %s to %s, %d symbols (%s feed)" % (
+            len(sessions), payload["from"], payload["to"], len(data), feed.name))
+        print("  stop %s, target %.1fR, entries until %s, flat by %s, slippage %.1f bps a side, %s"
+              % (rules.stop, rules.target_r, rules.no_entries_after.strftime("%H:%M"), rules.flat_by.strftime("%H:%M"),
+                 rules.slippage_bps, "long and short" if rules.allow_short else "long only"))
+        print("  INR %.0f capital, %.2f%% risk a trade, Zerodha intraday charges\n" % (rules.capital_inr, rules.risk_pct))
+        print("  %-30s %6s %6s %5s %5s %5s %7s %7s %10s %9s %5s %9s" % (
+            "group", "trades", "win%", "tgt", "stop", "flat", "R gross", "R net", "net INR", "costs", "PF", "max DD"))
+        for k, v in payload["groups"].items():
+            if not v.get("trades"):
+                continue
+            print("  %-30s %6d %6.1f %5d %5d %5d %+7.3f %+7.3f %10.0f %9.0f %5s %9.0f" % (
+                k, v["trades"], v["win_rate"], v["targets"], v["stops"], v["flats"], v["avg_r_gross"],
+                v["avg_r_net"], v["net_inr"], v["costs_inr"], v["profit_factor"], v["max_drawdown_inr"]))
+        if sym_stats:
+            print("\n  Best symbols:  " + ", ".join("%s %+.0f (%d)" % (s, v["net_inr"], v["trades"]) for s, v in sym_stats[:6]))
+            print("  Worst symbols: " + ", ".join("%s %+.0f (%d)" % (s, v["net_inr"], v["trades"]) for s, v in sym_stats[-6:]))
+        if failed:
+            print("  Failed: %s" % ", ".join(failed))
+    write_out("backtest", payload, args)
+    return 0 if trades else 1
+
+
+# ------------------------------------------------------------------ news
+
+def cmd_news(args, feed):
+    symbols = load_symbols(args.symbols, args.universe_file)
+    items = []
+    for sym in symbols:
+        url = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%s&region=IN&lang=en-IN" % urllib.parse.quote(yahoo_symbol(sym))
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                root = ET.fromstring(r.read())
+        except Exception as e:  # network or XML
+            items.append({"symbol": sym, "error": str(e)})
+            continue
+        for it in root.iter("item"):
+            stamp = it.findtext("pubDate") or ""
+            try:
+                when = datetime.strptime(stamp, "%a, %d %b %Y %H:%M:%S %z").astimezone(IST)
+            except ValueError:
+                when = None
+            if when and when < datetime.now(IST) - timedelta(hours=args.hours):
+                continue
+            items.append({"symbol": sym, "time": when.strftime("%Y-%m-%d %H:%M") if when else stamp,
+                          "title": (it.findtext("title") or "").strip(), "link": it.findtext("link")})
+    payload = {"mode": "news", "hours": args.hours, "items": items}
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        print("Headlines, last %d hours (Yahoo, IST)" % args.hours)
+        for i in items:
+            print("  %-11s %s" % (i["symbol"], "ERROR " + i["error"] if "error" in i else "%s  %s" % (i["time"], i["title"])))
+    write_out("news", payload, args)
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("command", choices=["daily", "orb", "backtest", "news"])
+    p.add_argument("--feed", default=os.getenv("INDIA_FEED", "yahoo"), choices=["yahoo", "kite"])
+    p.add_argument("--symbols")
+    p.add_argument("--universe-file")
+    p.add_argument("--date", help="YYYY-MM-DD (orb), default the latest session")
+    p.add_argument("--at", help="HH:MM IST, cut the clock (orb)")
+    p.add_argument("--days", type=int, default=60, help="backtest lookback, Yahoo caps 5m at 60")
+    p.add_argument("--stop", choices=["mid", "far"], default="mid")
+    p.add_argument("--target-r", type=float, default=1.0)
+    p.add_argument("--slippage-bps", type=float, default=2.0)
+    p.add_argument("--no-entries-after", default="14:30")
+    p.add_argument("--flat-by", default="15:15")
+    p.add_argument("--long-only", action="store_true")
+    p.add_argument("--hours", type=int, default=24, help="news lookback")
+    p.add_argument("--show", type=int, default=10)
+    p.add_argument("--record", action="store_true", help="orb: log simulated fills to the paper ledger")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--no-write", action="store_true")
+    args = p.parse_args(argv)
+    try:
+        feed = get_feed(args.feed) if args.command != "news" else None
+        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "news": cmd_news}[args.command](args, feed)
+    except (FeedError, ValueError) as e:
+        print("Could not run: %s" % e, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

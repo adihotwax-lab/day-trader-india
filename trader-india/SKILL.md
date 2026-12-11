@@ -1,0 +1,110 @@
+---
+name: trader-india
+description: >-
+  India NSE day-trading research desk, paper only. Scans the NIFTY 50 (or any
+  NSE list) for daily setups (20-day high breakouts and breakdowns, 20DMA
+  reclaims, RSI oversold and overbought, breadth), finds today's 15-minute
+  opening-range breakouts on 5-minute bars in IST, replays that rule over about
+  60 sessions with Zerodha intraday charges and slippage, reads Yahoo headlines
+  for NSE stocks, and logs simulated fills to a SQLite paper ledger. Data from
+  Yahoo Finance (free) or Zerodha Kite Connect (market data only). Use when the
+  user says "scan NSE", "Indian market", "NIFTY", "Bank Nifty", "Zerodha",
+  "Kite", "opening range breakout India", "backtest on NSE", "how did my
+  strategy do today", "insights on the Indian market", or names NSE symbols
+  like RELIANCE, TCS, HDFCBANK.
+argument-hint: "[daily | orb | backtest | news] [--symbols A,B] [--feed yahoo|kite]"
+---
+
+# trader-india
+
+The India desk for the Day Trader pack. It reads NSE charts, applies a rule,
+replays the rule honestly with Indian costs, and reports. It never places,
+modifies or cancels an order: there is no order code anywhere in it, and it
+refuses to run unless `PAPER_MODE=true` and `LIVE_ORDERS_ENABLED=false`
+(the defaults). Not financial advice. Most intraday traders in India lose
+money; SEBI's own study found about 7 in 10 individual intraday equity traders
+lost money in FY22. Before anything moves real money, the user says yes in the
+chat, and that is out of this skill's scope.
+
+`${CLAUDE_SKILL_DIR}` below is this skill's folder. Run it from the repo root
+(it imports the `india/` and `paper/` packages next to it).
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/nse.py" daily                          # trend, breadth, setups for the NIFTY 50
+python3 "${CLAUDE_SKILL_DIR}/nse.py" orb                            # latest session's opening-range breakouts
+python3 "${CLAUDE_SKILL_DIR}/nse.py" orb --date 2026-12-11 --at 10:00
+python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --days 60             # the same rule over ~60 sessions
+python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --stop far --target-r 2 --no-entries-after 10:00
+python3 "${CLAUDE_SKILL_DIR}/nse.py" news --symbols RELIANCE,TCS --hours 24
+python3 "${CLAUDE_SKILL_DIR}/nse.py" orb --record                   # simulated fills -> data/paper_ledger.sqlite3
+```
+
+Flags: `--feed yahoo|kite` (default yahoo, or `INDIA_FEED`), `--symbols` or
+`--universe-file` (one symbol a line), `--stop mid|far`, `--target-r 1.0`,
+`--slippage-bps 2`, `--no-entries-after 14:30`, `--flat-by 15:15`,
+`--long-only`, `--json`, `--no-write`, `--show N`. Exit code 0 when it found
+something, 1 when it found nothing or could not run (one plain line says why).
+
+## The rule
+
+All times IST, 5-minute bars, completed bars only (a forming bar never makes a
+signal).
+
+- **Opening range**: high and low of the 09:15, 09:20 and 09:25 bars.
+- **Entry**: close of the first bar after 09:30 that closes outside the range,
+  no later than `--no-entries-after`. Long above, short below (intraday MIS
+  shorts are allowed on NSE cash; `--long-only` turns them off).
+- **Stop**: the range midpoint (`mid`) or the far side (`far`).
+- **Target**: `--target-r` times the risk.
+- **Exit**: the first bar that touches stop or target. If one bar touches both,
+  the stop is assumed. Otherwise flat at the close of the last bar that ends
+  by `--flat-by` (15:15 by default; Zerodha squares off MIS from about 15:20).
+- **Size**: `paper.risk.position_size`: `STARTING_CAPITAL_INR` (1,00,000) times
+  `RISK_PER_TRADE_PCT` (0.5 %) divided by the per-share risk, never more than
+  the capital buys (no leverage).
+- **Costs**: `india/costs.py`, Zerodha's intraday schedule (brokerage capped at
+  INR 20 an order, STT 0.025 % on the sell side, NSE transaction charge, SEBI
+  fee, 18 % GST, stamp duty 0.003 % on the buy side) plus slippage on entry
+  and on stop or flat exits. Check the user's contract note for exact rates.
+
+## What it writes
+
+| file | what |
+| --- | --- |
+| `trader/india-daily.json` | indices, breadth, every stock's 1/5/20-day change, DMA distance, RSI, volume multiple, tags |
+| `trader/india-orb.json` | the day's signals, and how each played out once the session is over |
+| `trader/india-backtest.json` | summary by group (all, capped account, long, short, entry time), by symbol, every trade |
+| `trader/india-news.json` | headlines |
+| `data/paper_ledger.sqlite3` | `--record`: simulated entry and exit fills, idempotent per symbol per day |
+
+## Feeds
+
+- **yahoo**: free, no key, `SYMBOL.NS`, `^NSEI`, `^NSEBANK`. Unofficial: it can
+  lag or rate-limit. 5-minute bars reach back about 60 days.
+- **kite**: Zerodha Kite Connect, market data only (`instruments`,
+  `historical_data`). Needs `KITE_API_KEY` in `.env` and a same-day access
+  token. Kite tokens expire every morning around 06:00 IST. The user logs in
+  once a day through `backend/kite_auth.py` (`/kite/login`), which stores the
+  token in `TOKEN_DB_PATH`. Never ask for the API key, secret or token in chat.
+  In a cloud session, ask for the token through the session's secure credential
+  form for `api.kite.trade` instead (header `Authorization`, prefix `token`, value
+  `api_key:access_token`).
+
+## How to report
+
+Lead with the answer, then the evidence:
+
+1. The market: NIFTY 50 and NIFTY BANK from the open and against their 20 and
+   50 DMAs, breadth.
+2. Today's signals and, after 15:30, how they played out in R and INR net of
+   costs.
+3. The replay: win rate, average R gross and net, costs, profit factor, max
+   drawdown. Say plainly when the rule loses money after costs. Gross edge
+   near zero with costs of about 0.1 to 0.2R a trade means the rule loses.
+4. What changes the picture (stop width, target, entry window, side) and how
+   many trades that rests on. Sixty sessions are a single market regime. A
+   variant picked because it did best on the same 60 days is overfit until it
+   holds on days it was not chosen on.
+
+A replay is a simulation built from 5-minute bars, not a prediction. Stops can
+fill past their price in a fast market or at a gap. Not financial advice.
