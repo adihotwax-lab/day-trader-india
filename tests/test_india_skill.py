@@ -115,3 +115,58 @@ class CliGuard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Journal(unittest.TestCase):
+    def setUp(self):
+        from india.research import History
+        bars = day(OPENING + [("09:30", 101, 102.6, 100.8, 102.5), ("09:35", 102.5, 103, 102, 102.8),
+                              ("09:40", 102.8, 110, 102.7, 109.8)])
+        prev = [Candle(b.timestamp - timedelta(days=1), b.open, b.high, b.low, b.close, b.volume) for b in bars]
+        index = day([("09:15", 100, 100.2, 99.9, 100.1), ("09:20", 100.1, 100.4, 100, 100.3),
+                     ("09:25", 100.3, 100.5, 100.2, 100.4), ("09:30", 100.4, 100.6, 100.3, 100.5)])
+        self.hist = History({"TEST": prev + bars}, {"TEST": []}, index)
+
+    def test_mark_live_then_resolve_once(self):
+        from india import journal as J
+        rules = J.rules_for_preset("aplus", ORBRules(slippage_bps=0))
+        doc = {"marks": []}
+        d = datetime(2026, 12, 11, tzinfo=IST).date()
+        at_0936 = datetime(2026, 12, 11, 9, 36, tzinfo=IST)
+        added = J.mark_day(doc, self.hist, d, rules, "aplus", "live", at_0936, 5)
+        self.assertEqual(len(added), 1)
+        m = added[0]
+        self.assertEqual((m["action"], m["signal_bar_close"], m["stop"], m["marked_at"]),
+                         ("BUY", "09:35", 99, "2026-12-11 09:36"))
+        self.assertEqual(J.mark_day(doc, self.hist, d, rules, "aplus", "live", at_0936, 5), [])  # idempotent
+        self.assertEqual(J.resolve(doc, self.hist, lambda p: rules, at_0936), [])  # session not over yet
+        settled = J.resolve(doc, self.hist, lambda p: rules, datetime(2026, 12, 11, 15, 40, tzinfo=IST))
+        # entry 102.5, far stop 99 (range low), risk 3.5, target 2R = 109.5, reached by the 09:40 bar
+        self.assertEqual((settled[0]["outcome"], settled[0]["exit"], settled[0]["exit_time"]), ("target", 109.5, "09:45"))
+        self.assertEqual(J.scoreboard(doc["marks"])["all marked"]["trades"], 1)
+
+    def test_index_filter_blocks_against_the_market(self):
+        from india import journal as J
+        from india.research import History
+        down = day([("09:15", 100, 100.1, 99, 99.5), ("09:20", 99.5, 99.6, 99, 99.2),
+                    ("09:25", 99.2, 99.3, 98.8, 99), ("09:30", 99, 99.1, 98.5, 98.6)])
+        stock = [b for bars in self.hist.days["TEST"].values() for b in bars]
+        hist = History({"TEST": stock}, {"TEST": []}, down)
+        rules = J.rules_for_preset("aplus", ORBRules())
+        d = datetime(2026, 12, 11, tzinfo=IST).date()
+        self.assertEqual(J.mark_day({"marks": []}, hist, d, rules, "aplus", "live",
+                                    datetime(2026, 12, 11, 15, 40, tzinfo=IST), 5), [])
+
+    def test_report_renders(self):
+        from india import journal as J
+        from india.report import build
+        rules = J.rules_for_preset("aplus", ORBRules())
+        doc = {"marks": []}
+        d = datetime(2026, 12, 11, tzinfo=IST).date()
+        J.mark_day(doc, self.hist, d, rules, "aplus", "replay", datetime(2026, 12, 11, 15, 30, tzinfo=IST), 5)
+        J.resolve(doc, self.hist, lambda p: rules, datetime(2026, 12, 11, 15, 40, tzinfo=IST))
+        page = build(doc, self.hist, datetime(2026, 12, 11, 16, 0, tzinfo=IST))
+        self.assertTrue(page.startswith("<!DOCTYPE html>"))
+        for needle in ("BUY", "Target", "Stop", "Where money flowed", "Every mark"):
+            self.assertIn(needle, page)
+        self.assertNotIn("<script src", page)

@@ -42,3 +42,18 @@ def load_symbols(symbols: str | None = None, universe_file: str | None = None) -
     if not out:
         raise ValueError("No symbols given")
     return out
+
+
+# Broad sector for the money-flow view (NSE industry classification, simplified).
+SECTORS = {
+    "Banks": ["AXISBANK", "HDFCBANK", "ICICIBANK", "KOTAKBANK", "SBIN"],
+    "Finance": ["BAJFINANCE", "BAJAJFINSV", "HDFCLIFE", "JIOFIN", "SBILIFE", "SHRIRAMFIN"],
+    "IT": ["HCLTECH", "INFY", "TCS", "TECHM", "WIPRO"],
+    "Auto": ["BAJAJ-AUTO", "EICHERMOT", "M&M", "MARUTI", "TMPV"],
+    "Energy & Power": ["COALINDIA", "NTPC", "ONGC", "POWERGRID", "RELIANCE"],
+    "Metals & Materials": ["GRASIM", "HINDALCO", "JSWSTEEL", "TATASTEEL", "ULTRACEMCO"],
+    "Consumer": ["ASIANPAINT", "HINDUNILVR", "ITC", "NESTLEIND", "TATACONSUM", "TITAN", "TRENT", "ETERNAL"],
+    "Pharma & Health": ["APOLLOHOSP", "CIPLA", "DRREDDY", "MAXHEALTH", "SUNPHARMA"],
+    "Industrials & Infra": ["ADANIENT", "ADANIPORTS", "BEL", "BHARTIARTL", "INDIGO", "LT"],
+}
+SECTOR_OF = {sym: sector for sector, syms in SECTORS.items() for sym in syms}

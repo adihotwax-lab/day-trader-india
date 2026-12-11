@@ -37,7 +37,38 @@ python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --days 60             # the same r
 python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --stop far --target-r 2 --no-entries-after 10:00
 python3 "${CLAUDE_SKILL_DIR}/nse.py" news --symbols RELIANCE,TCS --hours 24
 python3 "${CLAUDE_SKILL_DIR}/nse.py" orb --record                   # simulated fills -> data/paper_ledger.sqlite3
+python3 "${CLAUDE_SKILL_DIR}/nse.py" research                       # walk-forward: pick on old days, score on new ones
+python3 "${CLAUDE_SKILL_DIR}/nse.py" journal mark                   # during the session (10:05 IST): mark today's setups
+python3 "${CLAUDE_SKILL_DIR}/nse.py" journal resolve                # after 15:30: settle them, rebuild the report
+python3 "${CLAUDE_SKILL_DIR}/nse.py" journal replay --sessions 5    # mark past sessions afterwards (a preview, not a test)
 ```
+
+## The paper forward test (journal)
+
+The journal answers "if we had taken these, would it have worked?" without
+trading. `journal mark` runs during the session and writes a mark for every
+setup that has fired so far: stock, BUY or SELL SHORT, the time, entry,
+stop, target and quantity, stamped with the real time it was marked, so the
+outcome cannot leak in. `journal resolve` runs after the close and settles
+each open mark at its stop, its target or the flat-by time, net of charges.
+`replay` marks past sessions afterwards; those are labelled `replay` and
+are never counted as forward-test evidence.
+
+The default preset `aplus` is the rule the walk-forward picked on older
+sessions: NIFTY 50 on the trade's side of its own open at the signal bar,
+entries by 10:00, stop at the far side of the range, target 2R. `plain` is
+the unfiltered rule. Marks beyond `MAX_TRADES_PER_DAY` (earliest first, then
+the strongest move from the open) are kept but flagged as over the limit, so
+the report shows both "every mark" and "what a capped account took".
+
+| file | what |
+| --- | --- |
+| `journal/india-paper-journal.json` | every mark and its settlement; commit it so it survives a new session |
+| `journal/india-research.json` | the last walk-forward |
+| `journal/india-report.html` | the report: market flow (NIFTY path, sector moves), each mark on a candle chart with entry, stop, target, exit and VWAP, the running P&L, every trade |
+
+Publish the report as an artifact page when the user wants to see it, and
+republish the same artifact each day rather than making a new one.
 
 Flags: `--feed yahoo|kite` (default yahoo, or `INDIA_FEED`), `--symbols` or
 `--universe-file` (one symbol a line), `--stop mid|far`, `--target-r 1.0`,

@@ -322,6 +322,119 @@ def cmd_backtest(args, feed):
     return 0 if trades else 1
 
 
+# ------------------------------------------------------------------ research
+
+def cmd_research(args, feed):
+    from india.research import load_history, walk_forward
+    base, _ = rules_from(args)
+    hist, failed = load_history(feed, fetch_all, load_symbols(args.symbols, args.universe_file), args.days)
+    wf = walk_forward(hist, base)
+    payload = {k: v for k, v in wf.items()}
+    for row in [payload["baseline"]] + payload["top"]:
+        row["rules"] = {k: str(v) for k, v in vars(row["rules"]).items()}
+    payload.update({"mode": "research", "feed": feed.name, "failed": failed})
+    if args.json:
+        print(json.dumps(payload, indent=2, default=str))
+    else:
+        print("Walk-forward: %d variants scored on %d older sessions (%s to %s), %d had 30+ trades."
+              % (wf["variants_tried"], wf["train"][2], wf["train"][0], wf["train"][1], wf["qualified"]))
+        print("The best five are then scored on %d newer sessions they never saw (%s to %s).\n"
+              % (wf["test"][2], wf["test"][0], wf["test"][1]))
+        print("  %-58s | %-27s | %-27s" % ("rule", "train: n  win%  R net", "test: n  win%  R net   INR"))
+        for row in [wf["baseline"]] + wf["top"]:
+            tr, te = row["train"], row["test"]
+            print("  %-58s | %5d %5.1f %+7.3f        | %5d %5.1f %+7.3f %7.0f" % (
+                row["rule"], tr.get("trades", 0), tr.get("win_rate", 0), tr.get("avg_r_net", 0),
+                te.get("trades", 0), te.get("win_rate", 0), te.get("avg_r_net", 0), te.get("net_inr", 0)))
+        print("\n  First row is the plain rule you asked for, for comparison.")
+    write_out("research", payload, args)
+    os.makedirs("journal", exist_ok=True)
+    with open(os.path.join("journal", "india-research.json"), "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, indent=1, default=str)
+    return 0
+
+
+# ------------------------------------------------------------------ journal
+
+RESEARCH_PATH = os.path.join("journal", "india-research.json")
+
+
+def cmd_journal(args, feed):
+    """mark | resolve | replay | report: the paper forward test."""
+    from dataclasses import replace
+    from india import journal as J
+    from india.report import build
+    from india.research import load_history
+    action = args.action or "report"
+    if action not in ("mark", "resolve", "replay", "report"):
+        raise ValueError("journal wants mark, resolve, replay or report")
+    base, cfg = rules_from(args)
+    rules = J.rules_for_preset(args.preset, base)
+    path = args.journal or J.JOURNAL_PATH
+    doc = J.load(path)
+    doc.setdefault("rules", {})[args.preset] = {k: str(v) for k, v in vars(rules).items()}
+    symbols = load_symbols(args.symbols, args.universe_file)
+    days_needed = 5
+    if action == "replay":
+        days_needed = args.sessions + 3
+    elif action == "report":
+        open_days = [m["day"] for m in doc["marks"] if m["preset"] == args.preset]
+        if open_days:
+            days_needed = min(60, (date.today() - date.fromisoformat(min(open_days))).days + 3)
+    hist, failed = load_history(feed, fetch_all, symbols, days_needed)
+    now = datetime.now(IST)
+    rules_of = lambda preset: J.rules_for_preset(preset, base)
+    lines = []
+    if action == "mark":
+        today = now.date()
+        if today not in hist.sessions:
+            print("No NSE session today (%s): nothing to mark." % today)
+            return 1
+        added = J.mark_day(doc, hist, today, rules, args.preset, "live", now, cfg.max_trades_per_day)
+        lines.append("Marked %d new setups at %s IST:" % (len(added), now.strftime("%H:%M")))
+        for m in added:
+            lines.append("  %-11s %-10s at %s  entry %s  stop %s  target %s  %d sh%s" % (
+                m["symbol"], m["action"], m["signal_bar_close"], m["entry"], m["stop"], m["target"], m["qty"],
+                "" if m["within_limit"] else "  (over the 5-a-day limit)"))
+    elif action == "replay":
+        days = hist.sessions[-args.sessions:]
+        for d in days:
+            close = datetime.combine(d, time(15, 30), tzinfo=IST)
+            if close > now:
+                continue
+            added = J.mark_day(doc, hist, d, rules, args.preset, "replay", close, cfg.max_trades_per_day)
+            lines.append("Replayed %s: %d marks" % (d, len(added)))
+    if action in ("resolve", "replay", "report"):
+        settled = J.resolve(doc, hist, rules_of, now)
+        if settled:
+            lines.append("Settled %d marks:" % len(settled))
+            for m in settled:
+                lines.append("  %s %-11s %-10s %s -> %s at %s %s  net INR %+.0f (%+.2fR)" % (
+                    m["day"], m["symbol"], m["action"], m["entry"], m["outcome"], m["exit_time"], m["exit"],
+                    m["net_inr"], m["r_net"]))
+    J.save(doc, path)
+    board = J.scoreboard([m for m in doc["marks"] if m["preset"] == args.preset])
+    research = None
+    if os.path.exists(RESEARCH_PATH):
+        with open(RESEARCH_PATH, encoding="utf-8") as fh:
+            research = json.load(fh)
+    page = build(doc, hist, now, research, args.preset)
+    report_path = args.report or os.path.join("journal", "india-report.html")
+    with open(report_path, "w", encoding="utf-8") as fh:
+        fh.write(page)
+    if args.json:
+        print(json.dumps({"scoreboard": board, "report": report_path, "failed": failed}, indent=2))
+    else:
+        print("\n".join(lines))
+        for k, v in board.items():
+            if v.get("trades"):
+                print("  %-22s %3d trades over %d days, win %.1f%%, %d targets / %d stops / %d flat, net INR %+.0f, %+.3fR avg"
+                      % (k, v["trades"], v["days"], v["win_rate"], v["targets"], v["stops"], v["flats"],
+                         v["net_inr"], v["avg_r_net"]))
+        print("Journal %s, report %s" % (path, report_path))
+    return 0
+
+
 # ------------------------------------------------------------------ news
 
 def cmd_news(args, feed):
@@ -359,7 +472,12 @@ def cmd_news(args, feed):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["daily", "orb", "backtest", "news"])
+    p.add_argument("command", choices=["daily", "orb", "backtest", "research", "journal", "news"])
+    p.add_argument("action", nargs="?", help="journal: mark | resolve | replay | report")
+    p.add_argument("--preset", default="aplus", choices=["aplus", "plain"], help="journal rule")
+    p.add_argument("--sessions", type=int, default=5, help="journal replay: how many past sessions")
+    p.add_argument("--journal", help="journal file (default journal/india-paper-journal.json)")
+    p.add_argument("--report", help="report file (default journal/india-report.html)")
     p.add_argument("--feed", default=os.getenv("INDIA_FEED", "yahoo"), choices=["yahoo", "kite"])
     p.add_argument("--symbols")
     p.add_argument("--universe-file")
@@ -380,7 +498,7 @@ def main(argv=None):
     args = p.parse_args(argv)
     try:
         feed = get_feed(args.feed) if args.command != "news" else None
-        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "news": cmd_news}[args.command](args, feed)
+        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "research": cmd_research, "journal": cmd_journal, "news": cmd_news}[args.command](args, feed)
     except (FeedError, ValueError) as e:
         print("Could not run: %s" % e, file=sys.stderr)
         return 1
