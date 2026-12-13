@@ -224,13 +224,17 @@ def save_book(book: dict, path: str = BOOK_PATH) -> None:
 # close on complete bars, fill at the next session's open (plus slippage), delivery
 # charges, long only. Its decisions are the week's strategy alerts. Paper only.
 
-LAB_PATH = os.path.join("portfolio", "lab.json")
+# walk-forward results (lab.walk_forward's output). portfolio/lab.json is the yearly lab's
+# own file (portfolio lab), a different shape, so this one has its own name.
+LAB_PATH = os.path.join("portfolio", "walk-forward.json")
 STRATEGY_BOOK_PATH = os.path.join("portfolio", "strategy-book.json")
 
 
 def pick_strategy(lab: dict) -> dict | None:
     """Best family by test-period P&L among those that made money in both train and
     test, with at least one closed trade in test (buy-and-hold is not a signal)."""
+    if not isinstance(lab.get("families"), list):
+        return None  # not walk-forward output (e.g. the yearly lab's portfolio/lab.json)
     hold_test = lab.get("hold", {}).get("test", {}).get("pnl")
     ok = [f for f in lab.get("families", [])
           if f["test"]["pnl"] > 0 and f["train"]["pnl"] > 0 and f["test"]["trades"] > 0]

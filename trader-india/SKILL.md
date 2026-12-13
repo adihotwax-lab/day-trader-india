@@ -98,6 +98,36 @@ signal).
   fee, 18 % GST, stamp duty 0.003 % on the buy side) plus slippage on entry
   and on stop or flat exits. Check the user's contract note for exact rates.
 
+## Holdings: strategy lab and trend guard
+
+The user's holdings live in `portfolio/holdings.json` (personal: gitignored,
+never commit anything under `portfolio/`).
+
+- `portfolio lab` scores daily-bar strategy families on about five years of the
+  holdings (and NIFTY 50 as a check), calendar year by calendar year, with
+  delivery charges, deciding at the close and filling at the next open
+  (`india/lab.py`). It also runs an honest rolling walk-forward: pick on the
+  earlier years, score on the next. Writes `portfolio/lab.json`.
+  As of Dec 2026, buy-and-hold beat every timing rule on total return on both
+  universes. Trend rules (50/200 cross, 200-day band) gave up upside but lost
+  less in down years. Rotation looked best in-sample but lost to holding once
+  picked walk-forward. Dip-buying lost every year after charges.
+- `portfolio check` (each scheduled run) applies the lab's choice for live paper
+  use (`india/guard.py`):
+  - **trend guard**: two shadow books at the user's real quantities, *do nothing*
+    and *the 50/200 rule* (step aside while the 50-day average is under the
+    200-day, buy back above). Debt funds and gold bonds stay held. It's a risk
+    signal, not a profit promise.
+  - **breakout book**: INR 1 lakh of virtual cash; while 50 > 200, buy a close
+    above the 55-day high, sell a close below the 20-day low.
+  - **TREND alerts**: only when a 50/200 cross happens or a 55-day breakout
+    prints in an uptrend.
+  - Decisions are taken only on the `--final` (after-close) run and fill at the
+    next session's open.
+- Real-money ("consider on Groww") alerts still need the confidence gate: 30+
+  backtest trades averaging 0.3 %+ after charges AND a profitable 10-session
+  paper record. Never place orders; the user decides.
+
 ## What it writes
 
 | file | what |
