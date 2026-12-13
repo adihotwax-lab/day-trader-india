@@ -478,7 +478,7 @@ def main(argv=None):
     p.add_argument("--sessions", type=int, default=5, help="journal replay: how many past sessions")
     p.add_argument("--journal", help="journal file (default journal/india-paper-journal.json)")
     p.add_argument("--report", help="report file (default journal/india-report.html)")
-    p.add_argument("--feed", default=os.getenv("INDIA_FEED", "yahoo"), choices=["yahoo", "kite"])
+    p.add_argument("--feed", default=os.getenv("INDIA_FEED", "yahoo"), choices=["yahoo", "kite", "kite-remote"])
     p.add_argument("--symbols")
     p.add_argument("--universe-file")
     p.add_argument("--date", help="YYYY-MM-DD (orb), default the latest session")

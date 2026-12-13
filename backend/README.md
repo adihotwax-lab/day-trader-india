@@ -64,7 +64,7 @@ Use HTTPS. Restrict access to the service to your own use at the hosting/network
 
 ## Deploy on Railway
 
-1. Create a Railway project and deploy this GitHub repository, selecting branch `india-nse-paper`.
+1. Create a Railway project and deploy this GitHub repository, selecting the branch that holds this code (currently `claude/fetch-changes-another-session-mi7i6j`).
 2. Add a persistent Railway Volume mounted at `/data`.
 3. Add service variables `TOKEN_DB_PATH=/data/kite_session.sqlite3`, `PAPER_MODE=true`, and `LIVE_ORDERS_ENABLED=false`.
 4. After the first successful deployment, generate a Railway public HTTPS domain.
@@ -73,3 +73,24 @@ Use HTTPS. Restrict access to the service to your own use at the hosting/network
 7. Redeploy if needed, then visit `/health` and `/kite/login` on the generated domain.
 
 Do not add `KITE_ACCESS_TOKEN` as a static variable: the backend stores the daily token in the persistent SQLite database after the official login callback.
+
+## Daily login from any device, with no token to copy
+
+The service also has two read-only endpoints for the `trader-india` tools:
+`/data/status` (is today's login in place?) and `/data/candles` (historical NSE
+candles through today's session). They need `Authorization: Bearer <DATA_API_KEY>`
+and stay off until `DATA_API_KEY` is set. They never return the access token and
+there is still no order route.
+
+One-time setup:
+
+1. Make a long random key (at least 24 characters; a password manager's generator
+   works) and add it on Railway as `DATA_API_KEY`. Keep a copy in your password manager.
+2. In the Claude session, save the same key once through the secure credential form for
+   your Railway host (header `Authorization`, prefix `Bearer`). Never paste it in chat.
+3. Allow your Railway host in the session's network settings so the tools can reach it.
+4. Run the tools with `--feed kite-remote` and `INDIA_DATA_URL=https://YOUR-RAILWAY-DOMAIN`.
+
+Every trading morning, from phone or desktop: open `https://YOUR-RAILWAY-DOMAIN/kite/login`,
+log in to Zerodha, and close the page. That is all; the token stays on the server and
+expires around 06:00 IST the next day.

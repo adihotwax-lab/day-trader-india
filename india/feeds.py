@@ -174,12 +174,65 @@ class KiteFeed:
         return out
 
 
+class RemoteKiteFeed:
+    """Kite candles through your own hosted backend (backend/kite_auth.py, /data/candles).
+
+    The daily login happens in a browser on any device at <INDIA_DATA_URL>/kite/login;
+    nobody copies the token. Set INDIA_DATA_URL to the backend's https address. The
+    data key is DATA_API_KEY locally; in a Claude cloud session it is saved once as a
+    network secret for that host, and the session's proxy adds it to each request.
+    """
+    name = "kite-remote"
+
+    def __init__(self, env: dict | None = None):
+        env = os.environ if env is None else env
+        self.base = env.get("INDIA_DATA_URL", "").strip().rstrip("/")
+        if not self.base.startswith("https://"):
+            raise FeedError("INDIA_DATA_URL must be the https address of your hosted backend")
+        self.key = env.get("DATA_API_KEY", "").strip() or "set-by-proxy"
+
+    def _get(self, path: str) -> dict:
+        req = urllib.request.Request(self.base + path, headers={
+            "User-Agent": UA, "Accept": "application/json", "Authorization": "Bearer " + self.key})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            try:
+                detail = json.loads(e.read().decode("utf-8")).get("detail", "")
+            except Exception:
+                detail = ""
+            raise FeedError("Backend answered HTTP %d%s" % (e.code, ": " + detail if detail else ""))
+        except (urllib.error.URLError, OSError) as e:
+            raise FeedError("Backend unreachable: %s" % getattr(e, "reason", e))
+
+    def status(self) -> dict:
+        return self._get("/data/status")
+
+    def bars(self, sym: str, interval: str = "5m", days: int = 5) -> list[Candle]:
+        if interval == "1d":
+            days = int(days * 1.5) + 10
+        doc = self._get("/data/candles?symbol=%s&interval=%s&days=%d" % (
+            urllib.parse.quote(sym.upper()), interval, min(days, 400 if interval == "1d" else 60)))
+        step = timedelta(minutes=BAR_MINUTES[interval])
+        now = datetime.now(IST)
+        out = []
+        for ts, o, h, l, c, v in doc.get("candles", []):
+            t = datetime.fromisoformat(ts).astimezone(IST)
+            complete = (t.date() < now.date() or now.time() >= datetime.strptime("15:30", "%H:%M").time()) \
+                if interval == "1d" else t + step <= now
+            out.append(Candle(t, float(o), max(h, o, c), min(l, o, c), float(c), float(v or 0), complete))
+        return out
+
+
 def get_feed(name: str):
     if name == "yahoo":
         return YahooFeed()
     if name == "kite":
         return KiteFeed()
-    raise FeedError("Unknown feed %r (yahoo or kite)" % name)
+    if name == "kite-remote":
+        return RemoteKiteFeed()
+    raise FeedError("Unknown feed %r (yahoo, kite or kite-remote)" % name)
 
 
 def group_by_day(candles: list[Candle]) -> dict[date, list[Candle]]:
