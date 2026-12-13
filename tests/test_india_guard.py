@@ -121,3 +121,24 @@ class Guard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HoldingsReport(unittest.TestCase):
+    def test_builds_with_finding_and_charts(self):
+        from india import holdings_report as HR
+        start = datetime(2023, 1, 1, 9, 15, tzinfo=IST)
+        up = daily([100 + i * 0.2 for i in range(900)], start=start)
+        down = daily([300 - i * 0.2 for i in range(900)], start=start)
+        hist = {"UP": up, "DN": down}
+        holdings = [{"symbol": "UP", "kind": "stock", "qty": 5, "avg": 90.0},
+                    {"symbol": "DN", "kind": "stock", "qty": 5, "avg": 250.0}]
+        last = up[-1].local_timestamp().date()
+        years = [(date(2024, 1, 1), date(2024, 12, 31)), (date(2025, 1, 1), last)]
+        doc = {"symbols": ["DN", "UP"], "from": "2024-01-01", "to": last.isoformat(), "feed": "test",
+               "years": [2024, 2025], "holdings": L.yearly(hist, years), "nifty50": L.yearly(hist, years),
+               "rolling": L.rolling_pick(hist, date(2023, 11, 1), years[1:])}
+        page = HR.build(doc, hist, holdings, datetime(2025, 6, 10, 16, 0, tzinfo=IST))
+        self.assertTrue(page.startswith("<!DOCTYPE html>"))
+        self.assertIn("<h1>", page)
+        self.assertEqual(page.count("<svg"), 2)
+        self.assertIn("guard steps aside", page)

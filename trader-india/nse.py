@@ -452,11 +452,14 @@ def _holding_history(feed, holdings, days=260):
 
 
 def _lab_gate_stats(lab_doc):
-    """The confidence gate reads the breakout rule's backtest on the holdings (portfolio lab)."""
-    for row in (lab_doc or {}).get("holdings", []):
-        if row["strategy"] == "breakout_up" and row["trades"]:
-            return {"breakout_up": {"trades": row["trades"], "avg_pct": row["avg_trade_pct"], "net": None}}
-    return {}
+    """The confidence gate reads the breakout rule's backtest (portfolio lab). Your holdings are partly
+    survivors of a big run, so the rule must also hold up on NIFTY 50: the weaker of the two counts."""
+    rows = [r for key in ("holdings", "nifty50") for r in (lab_doc or {}).get(key, [])
+            if r["strategy"] == "breakout_up" and r["trades"]]
+    if len(rows) < 2:
+        return {}
+    return {"breakout_up": {"trades": min(r["trades"] for r in rows),
+                            "avg_pct": min(r["avg_trade_pct"] for r in rows), "net": None}}
 
 
 def _portfolio_lab(args, feed, holdings):
@@ -483,6 +486,13 @@ def _portfolio_lab(args, feed, holdings):
         os.makedirs("portfolio", exist_ok=True)
         with open(os.path.join("portfolio", "lab.json"), "w", encoding="utf-8") as fh:
             json.dump(doc, fh, indent=1, default=str)
+        from india import holdings_report as HR
+        full = {h["symbol"]: L.clean(sorted([b for b in bars if b.complete], key=lambda b: b.local_timestamp()))
+                for h, bars, e in _holding_history(feed, holdings, days=2000) if bars}
+        report = args.report or os.path.join("portfolio", "holdings-report.html")
+        with open(report, "w", encoding="utf-8") as fh:
+            fh.write(HR.build(doc, full, holdings, datetime.now(IST)))
+        doc["report"] = report
     if args.json:
         print(json.dumps({k: v for k, v in doc.items()}, indent=2, default=str))
         return 0
@@ -497,6 +507,8 @@ def _portfolio_lab(args, feed, holdings):
                 r["strategy"] + " " + json.dumps(r["params"]),
                 " ".join("%+6.1f" % v["ret_pct"] for v in r["years"].values()),
                 r["total_pct"], r["worst_dd_pct"], r["years_positive"], len(r["years"])))
+    if doc.get("report"):
+        print("  report: " + doc["report"])
     print("  honest walk-forward (pick on earlier years, score on the next):")
     for r in doc["rolling"]:
         print("    %d: picked %s %s -> %+.1f%% (drawdown %.1f%%); holding: %+.1f%% (%.1f%%)" % (
@@ -680,7 +692,7 @@ def main(argv=None):
     p.add_argument("--preset", default="aplus", choices=["aplus", "plain"], help="journal rule")
     p.add_argument("--sessions", type=int, default=5, help="journal replay: how many past sessions")
     p.add_argument("--journal", help="journal file (default journal/india-paper-journal.json)")
-    p.add_argument("--report", help="report file (default journal/india-report.html)")
+    p.add_argument("--report", help="report file (default journal/india-report.html; portfolio lab: portfolio/holdings-report.html)")
     p.add_argument("--feed", default=os.getenv("INDIA_FEED", "yahoo"), choices=["auto", "yahoo", "kite", "kite-remote"])
     p.add_argument("--symbols")
     p.add_argument("--universe-file")
