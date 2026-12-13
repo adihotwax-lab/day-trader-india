@@ -437,6 +437,22 @@ def cmd_journal(args, feed):
 
 # ------------------------------------------------------------------ news
 
+def cmd_kite_status(args, feed):
+    """Is today's Kite login in place on the hosted backend? Prints the login link if not."""
+    from india.feeds import RemoteKiteFeed
+    remote = RemoteKiteFeed()
+    st = remote.status()
+    link = remote.base + "/kite/login"
+    payload = {"logged_in_today": bool(st.get("logged_in_today")), "login_time": st.get("login_time"), "login_link": link}
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    elif payload["logged_in_today"]:
+        print("Kite: logged in today (%s). Using Kite data." % payload["login_time"])
+    else:
+        print("Kite: not logged in today. Log in on any device: %s" % link)
+    return 0 if payload["logged_in_today"] else 1
+
+
 def cmd_news(args, feed):
     symbols = load_symbols(args.symbols, args.universe_file)
     items = []
@@ -472,7 +488,7 @@ def cmd_news(args, feed):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["daily", "orb", "backtest", "research", "journal", "news"])
+    p.add_argument("command", choices=["daily", "orb", "backtest", "research", "journal", "news", "kite-status"])
     p.add_argument("action", nargs="?", help="journal: mark | resolve | replay | report")
     p.add_argument("--preset", default="aplus", choices=["aplus", "plain"], help="journal rule")
     p.add_argument("--sessions", type=int, default=5, help="journal replay: how many past sessions")
@@ -497,8 +513,8 @@ def main(argv=None):
     p.add_argument("--no-write", action="store_true")
     args = p.parse_args(argv)
     try:
-        feed = get_feed(args.feed) if args.command != "news" else None
-        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "research": cmd_research, "journal": cmd_journal, "news": cmd_news}[args.command](args, feed)
+        feed = get_feed(args.feed) if args.command not in ("news", "kite-status") else None
+        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "research": cmd_research, "journal": cmd_journal, "news": cmd_news, "kite-status": cmd_kite_status}[args.command](args, feed)
     except (FeedError, ValueError) as e:
         print("Could not run: %s" % e, file=sys.stderr)
         return 1
