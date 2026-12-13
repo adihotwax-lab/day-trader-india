@@ -437,6 +437,114 @@ def cmd_journal(args, feed):
 
 # ------------------------------------------------------------------ news
 
+def _holding_history(feed, holdings, days=260):
+    from india.feeds import parse_yahoo_chart, _yahoo_chart
+    def one(h):
+        try:
+            if h.get("yahoo"):
+                return h, parse_yahoo_chart(_yahoo_chart(h["yahoo"], "2y", "1d"), "1d")[-(days + 11):], None
+            return h, feed.bars(h["symbol"], "1d", days), None
+        except (FeedError, ValueError) as e:
+            return h, None, str(e)
+    with ThreadPoolExecutor(WORKERS) as pool:
+        return list(pool.map(one, holdings))
+
+
+def cmd_portfolio(args, feed):
+    """portfolio check | replay: your holdings, their alerts, and the virtual swing book."""
+    from india import portfolio as P
+    from india import swing as S
+    action = args.action or "check"
+    holdings = P.load_holdings(args.holdings or P.HOLDINGS_PATH)
+    rows = _holding_history(feed, holdings)
+    failed = {h["symbol"]: e for h, b, e in rows if e}
+    rules = S.SwingRules(capital=args.virtual_capital)
+    replay_path = os.path.join("portfolio", "replay.json")
+    if action == "replay":
+        hist = {h["symbol"]: [b for b in bars if b.complete] for h, bars, e in rows if bars and h["kind"] != "debt"}
+        book, log = S.replay(holdings, hist, rules)
+        last = {s: b[-1].close for s, b in hist.items()}
+        m = S.mark_to_market(book, last)
+        stats = S.rule_stats(book["closed"])
+        bh = S.buy_and_hold(hist, rules.capital)
+        first = min(b[60].local_timestamp().date() for b in hist.values() if len(b) > 61)
+        payload = {"from": first.isoformat(), "to": max(b[-1].local_timestamp().date() for b in hist.values()).isoformat(),
+                   "rules": vars(rules), "summary": m, "by_rule": stats, "buy_and_hold_pnl": bh, "failed": failed}
+        with open(replay_path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=1, default=str)
+        if args.json:
+            print(json.dumps(payload, indent=2, default=str))
+        else:
+            print("Virtual swing replay on your holdings, %s to %s, INR %.0f virtual capital (%s feed)" % (
+                payload["from"], payload["to"], rules.capital, feed.name))
+            print("  %d trades, %d winners, realized INR %+.0f after INR %.0f charges; account INR %+.0f (%+.2f%%)" % (
+                m["closed"], m["wins"], m["realized"], m["costs"], m["pnl"], m["pnl_pct"]))
+            print("  Same money simply held in these holdings: INR %+.0f" % bh)
+            for rule, r in sorted(stats.items(), key=lambda kv: -kv[1]["net"]):
+                print("    buy on %-9s %3d trades, avg %+.2f%% a trade, INR %+.0f" % (rule, r["trades"], r["avg_pct"], r["net"]))
+        return 0
+
+    # check: today's prices, alerts, and one step of the live virtual book
+    now = datetime.now(IST)
+    analyses = {}
+    for h, bars, e in rows:
+        if not bars:
+            continue
+        a = P.analyse(h, bars)
+        last = sorted(bars, key=lambda b: b.local_timestamp())[-1]
+        a.update(day_open=last.open, day_high=last.high, day_low=last.low)
+        analyses[h["symbol"]] = a
+    summary = P.summarize(list(analyses.values()))
+    alerts = P.new_alerts(list(analyses.values()), summary, now.date())
+    book = S.load_book() or S.new_book(rules)
+    today = now.date().isoformat()
+    market_day = any(a["as_of"] == today for a in analyses.values())
+    trades = []
+    if market_day:
+        book.setdefault("sessions", [])
+        if today not in book["sessions"]:
+            book["sessions"].append(today)
+        trades = S.step(book, {s: a for s, a in analyses.items() if a["as_of"] == today}, today, rules, final=args.final)
+        S.save_book(book)
+    prices = {s: a["price"] for s, a in analyses.items()}
+    m = S.mark_to_market(book, prices)
+    replay = None
+    if os.path.exists(replay_path):
+        with open(replay_path, encoding="utf-8") as fh:
+            replay = json.load(fh)
+    confident = S.confident_rules(replay["by_rule"], book) if replay else []
+    groww = []
+    for line in trades:
+        if line.startswith("BUY") and any("(%s)" % r in line for r in confident):
+            groww.append("CONSIDER ON GROWW (you place it, your decision): " + line)
+    payload = {"time": now.strftime("%Y-%m-%d %H:%M"), "feed": feed.name, "market_day": market_day,
+               "portfolio": summary, "alerts": alerts, "virtual_trades": trades, "virtual_book": m,
+               "open_positions": book["open"], "confident_rules": confident, "groww_alerts": groww, "failed": failed}
+    if args.json:
+        print(json.dumps(payload, indent=2, default=str))
+    else:
+        s_ = summary
+        print("Holdings %s IST (%s): value INR %.0f, today INR %+.0f (%+.2f%%), total INR %+.0f (%+.2f%%)" % (
+            payload["time"], feed.name, s_["value"], s_["day_pnl"], s_["day_pct"], s_["pnl"], s_["pnl_pct"]))
+        print("New alerts:" if alerts else "No new alerts.")
+        for a in alerts:
+            print("  - " + a)
+        print("Virtual book (paper, INR %.0f start): equity INR %.0f (%+.0f), %d open, %d closed, %d won" % (
+            book["capital"], m["equity"], m["pnl"], m["open"], m["closed"], m["wins"]))
+        for t in trades:
+            print("  " + t)
+        if groww:
+            for g in groww:
+                print("  >> " + g)
+        else:
+            print("  No rule has earned real-money alerts yet (needs %d+ replay trades averaging %.1f%%+ after "
+                  "charges and a profitable %d-session paper record)." % (S.CONFIDENCE["min_replay_trades"],
+                  S.CONFIDENCE["min_replay_avg_pct"], S.CONFIDENCE["min_live_sessions"]))
+        if failed:
+            print("Failed: " + ", ".join("%s (%s)" % kv for kv in failed.items()))
+    return 0
+
+
 def cmd_kite_status(args, feed):
     """Is today's Kite login in place on the hosted backend? Prints the login link if not."""
     from india.feeds import RemoteKiteFeed
@@ -488,8 +596,11 @@ def cmd_news(args, feed):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["daily", "orb", "backtest", "research", "journal", "news", "kite-status"])
+    p.add_argument("command", choices=["daily", "orb", "backtest", "research", "journal", "news", "kite-status", "portfolio"])
     p.add_argument("action", nargs="?", help="journal: mark | resolve | replay | report")
+    p.add_argument("--holdings", help="portfolio: holdings file (default portfolio/holdings.json)")
+    p.add_argument("--virtual-capital", type=float, default=100_000.0, help="portfolio: virtual book size in INR")
+    p.add_argument("--final", action="store_true", help="portfolio check: end-of-day run (time exits apply)")
     p.add_argument("--preset", default="aplus", choices=["aplus", "plain"], help="journal rule")
     p.add_argument("--sessions", type=int, default=5, help="journal replay: how many past sessions")
     p.add_argument("--journal", help="journal file (default journal/india-paper-journal.json)")
@@ -514,7 +625,7 @@ def main(argv=None):
     args = p.parse_args(argv)
     try:
         feed = get_feed(args.feed) if args.command not in ("news", "kite-status") else None
-        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "research": cmd_research, "journal": cmd_journal, "news": cmd_news, "kite-status": cmd_kite_status}[args.command](args, feed)
+        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "research": cmd_research, "journal": cmd_journal, "news": cmd_news, "kite-status": cmd_kite_status, "portfolio": cmd_portfolio}[args.command](args, feed)
     except (FeedError, ValueError) as e:
         print("Could not run: %s" % e, file=sys.stderr)
         return 1

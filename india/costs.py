@@ -34,3 +34,30 @@ class IntradayCharges:
 
 
 ZERODHA_INTRADAY = IntradayCharges()
+
+
+@dataclass(frozen=True)
+class DeliveryCharges:
+    """Zerodha equity delivery (CNC): no brokerage, STT 0.1% on both sides, stamp duty
+    0.015% on the buy, NSE transaction charge, SEBI fee, GST, and a DP charge per sell.
+    An estimate: check your contract note."""
+    stt_pct: float = 0.1
+    exchange_pct: float = 0.00297
+    sebi_per_crore: float = 10.0
+    gst_pct: float = 18.0
+    stamp_buy_pct: float = 0.015
+    dp_per_sell: float = 15.34
+
+    def round_trip(self, buy_value: float, sell_value: float) -> float:
+        if buy_value < 0 or sell_value < 0:
+            raise ValueError("Trade values must be non-negative")
+        turnover = buy_value + sell_value
+        exchange = turnover * self.exchange_pct / 100
+        sebi = turnover * self.sebi_per_crore / 1e7
+        gst = (exchange + sebi) * self.gst_pct / 100
+        stt = turnover * self.stt_pct / 100
+        stamp = buy_value * self.stamp_buy_pct / 100
+        return round(exchange + sebi + gst + stt + stamp + self.dp_per_sell, 2)
+
+
+ZERODHA_DELIVERY = DeliveryCharges()

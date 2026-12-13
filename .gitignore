@@ -6,3 +6,5 @@ __pycache__/
 venv/
 data/
 trader/
+# personal holdings and their virtual book stay out of git
+portfolio/
