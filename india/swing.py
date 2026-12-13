@@ -215,3 +215,128 @@ def save_book(book: dict, path: str = BOOK_PATH) -> None:
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(book, fh, indent=1)
     os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------- lab strategy, live
+# The strategy lab (india/lab.py) scores whole-position strategies on daily bars with a
+# walk-forward split. The one that held up best on the years it was not tuned on runs
+# here as a second virtual book, with the lab's own execution: decide at a session's
+# close on complete bars, fill at the next session's open (plus slippage), delivery
+# charges, long only. Its decisions are the week's strategy alerts. Paper only.
+
+LAB_PATH = os.path.join("portfolio", "lab.json")
+STRATEGY_BOOK_PATH = os.path.join("portfolio", "strategy-book.json")
+
+
+def pick_strategy(lab: dict) -> dict | None:
+    """Best family by test-period P&L among those that made money in both train and
+    test, with at least one closed trade in test (buy-and-hold is not a signal)."""
+    hold_test = lab.get("hold", {}).get("test", {}).get("pnl")
+    ok = [f for f in lab.get("families", [])
+          if f["test"]["pnl"] > 0 and f["train"]["pnl"] > 0 and f["test"]["trades"] > 0]
+    if not ok:
+        return None
+    best = max(ok, key=lambda f: f["test"]["pnl"])
+    symbols = sorted((lab.get("hold") or {}).get("per_symbol") or {})
+    return {"strategy": best["strategy"], "params": best["params"], "rule": best["rule"], "symbols": symbols,
+            "test": best["test"], "train": best["train"], "lab_window": {"train": lab.get("train"), "test": lab.get("test")},
+            "hold_test_pnl": hold_test, "beats_hold": hold_test is None or best["test"]["pnl"] > hold_test}
+
+
+def load_strategy(path: str = LAB_PATH) -> dict | None:
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        return pick_strategy(json.load(fh))
+
+
+def new_strategy_book(strategy: dict, symbols: list[str], capital: float) -> dict:
+    return {"strategy": strategy["strategy"], "params": strategy["params"], "rule": strategy["rule"],
+            "capital": capital, "cash": capital, "slice": round(capital / max(1, len(symbols)), 2),
+            "open": [], "closed": [], "pending": None, "sessions": [], "ever_held": []}
+
+
+def strategy_fill(book: dict, opens: dict, day: str) -> list[str]:
+    """Fill the orders decided at an earlier close at today's open. opens: {symbol: open}."""
+    from .lab import SLIP
+    pend = book.get("pending")
+    if not pend or pend["decided"] >= day:
+        return []
+    log, left = [], []
+    for sym, side in pend["orders"]:
+        px0 = opens.get(sym)
+        if px0 is None:
+            left.append([sym, side])  # no bar for it today; try again next session
+            continue
+        if side == "SELL":
+            pos = next((p for p in book["open"] if p["symbol"] == sym), None)
+            if not pos:
+                continue
+            px = round(px0 * (1 - SLIP), 2)
+            buy_v, sell_v = pos["entry"] * pos["qty"], px * pos["qty"]
+            costs = ZERODHA_DELIVERY.round_trip(buy_v, sell_v)
+            net = sell_v - buy_v - costs
+            book["open"].remove(pos)
+            book["cash"] = round(book["cash"] + sell_v - costs, 2)
+            book["closed"].append(dict(pos, exit=round(px, 2), exit_day=day, exit_reason=book["strategy"],
+                                       costs=costs, net=round(net, 2), net_pct=round(net / buy_v * 100, 2)))
+            log.append("SELL %s %d @ %.2f: %s INR %+.0f" % (sym, pos["qty"], px, "profit" if net > 0 else "loss", net))
+    buys = [s for s, side in pend["orders"] if side == "BUY" and s in opens
+            and not any(p["symbol"] == s for p in book["open"])]
+    for sym in buys:
+        px = round(opens[sym] * (1 + SLIP), 2)
+        budget = book["slice"] if book["strategy"] != "rotation" else book["cash"] / max(1, len(buys) - buys.index(sym))
+        qty = int(min(budget, book["cash"]) // px)
+        if qty <= 0:
+            continue
+        book["cash"] = round(book["cash"] - px * qty, 2)
+        book["open"].append({"symbol": sym, "qty": qty, "entry": round(px, 2), "entry_day": day,
+                             "why": book["strategy"], "peak": round(px, 2)})
+        if sym not in book["ever_held"]:
+            book["ever_held"].append(sym)
+        log.append("BUY  %s %d @ %.2f" % (sym, qty, px))
+    book["pending"] = {"decided": pend["decided"], "orders": left} if left else None
+    return log
+
+
+def strategy_decide(book: dict, hist: dict, day: str) -> list[list[str]]:
+    """At the close of `day`, decide tomorrow's orders from complete daily bars.
+    hist: {symbol: [complete daily candles oldest first, ending with `day`]}."""
+    from .lab import RULES, sma
+    name, p = book["strategy"], book["params"]
+    held = {pos["symbol"]: pos for pos in book["open"]}
+    orders = []
+    if name == "rotation":
+        n = len(book["sessions"]) - 1  # sessions counted from the book's first, like the lab's dates
+        if n % p["every"]:
+            return []
+        scores = []
+        for s, b in hist.items():
+            c = [x.close for x in b]
+            i = len(c) - 1
+            if i < max(p["lb"], 200):
+                continue
+            if c[i] > sma(c, 200, i):
+                scores.append((c[i] / c[i - p["lb"]] - 1, s))
+        want = [s for r, s in sorted(scores, reverse=True)[:p["k"]] if r > 0]
+        orders += [[s, "SELL"] for s in held if s not in want]
+        orders += [[s, "BUY"] for s in want if s not in held]
+    else:
+        fn = RULES[name][0]
+        for s, b in sorted(hist.items()):
+            if not b:
+                continue
+            c = [x.close for x in b]
+            pos = held.get(s)
+            st = {"in": pos is not None, "c": c, "never_in": s not in book["ever_held"]}
+            if pos:
+                st["peak"] = pos.get("peak", pos["entry"])
+            sig = fn(st, b, len(b) - 1, p)
+            if pos and "peak" in st:
+                pos["peak"] = round(st["peak"], 2)
+            if sig == "buy" and not pos:
+                orders.append([s, "BUY"])
+            elif sig == "sell" and pos:
+                orders.append([s, "SELL"])
+    book["pending"] = {"decided": day, "orders": orders} if orders else None
+    return orders
