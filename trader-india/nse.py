@@ -508,6 +508,7 @@ def cmd_portfolio(args, feed):
         S.save_book(book)
     prices = {s: a["price"] for s, a in analyses.items()}
     m = S.mark_to_market(book, prices)
+    strat = _strategy_step(S, args, rows, analyses, holdings, today, market_day, rules.capital, prices)
     replay = None
     if os.path.exists(replay_path):
         with open(replay_path, encoding="utf-8") as fh:
@@ -519,7 +520,8 @@ def cmd_portfolio(args, feed):
             groww.append("CONSIDER ON GROWW (you place it, your decision): " + line)
     payload = {"time": now.strftime("%Y-%m-%d %H:%M"), "feed": feed.name, "market_day": market_day,
                "portfolio": summary, "alerts": alerts, "virtual_trades": trades, "virtual_book": m,
-               "open_positions": book["open"], "confident_rules": confident, "groww_alerts": groww, "failed": failed}
+               "open_positions": book["open"], "confident_rules": confident, "groww_alerts": groww,
+               "strategy": strat, "failed": failed}
     if args.json:
         print(json.dumps(payload, indent=2, default=str))
     else:
@@ -540,9 +542,73 @@ def cmd_portfolio(args, feed):
             print("  No rule has earned real-money alerts yet (needs %d+ replay trades averaging %.1f%%+ after "
                   "charges and a profitable %d-session paper record)." % (S.CONFIDENCE["min_replay_trades"],
                   S.CONFIDENCE["min_replay_avg_pct"], S.CONFIDENCE["min_live_sessions"]))
+        _print_strategy(strat)
         if failed:
             print("Failed: " + ", ".join("%s (%s)" % kv for kv in failed.items()))
     return 0
+
+
+def _strategy_step(S, args, rows, analyses, holdings, today, market_day, capital, prices):
+    """Run the strategy lab's winner as its own virtual book: fill yesterday's decisions at
+    today's open, and at the final (after-close) run decide tomorrow's orders."""
+    strategy = S.load_strategy(args.lab or S.LAB_PATH)
+    if not strategy:
+        return {"active": False, "why": "no lab result at %s, or no strategy made money in both its train "
+                                         "and test years" % (args.lab or S.LAB_PATH)}
+    kinds = {h["symbol"]: h["kind"] for h in holdings}
+    symbols = strategy["symbols"] or sorted(s for s in analyses if kinds.get(s) != "debt")
+    book = S.load_book(S.STRATEGY_BOOK_PATH)
+    if not book or (book["strategy"], book["params"]) != (strategy["strategy"], strategy["params"]):
+        if book:  # the winner changed: keep the old book for the record, start a fresh one
+            S.save_book(book, S.STRATEGY_BOOK_PATH.replace(".json", "-%s-until-%s.json" % (book["strategy"], today)))
+        book = S.new_strategy_book(strategy, symbols, capital)
+    fills, orders = [], []
+    if market_day:
+        if today not in book["sessions"]:
+            book["sessions"].append(today)
+        opens = {s: analyses[s]["day_open"] for s in symbols if s in analyses and analyses[s]["as_of"] == today}
+        fills = S.strategy_fill(book, opens, today)
+        decided = (book.get("pending") or {}).get("decided") == today or book.get("last_decided") == today
+        if args.final and not decided:
+            hist = {}
+            for h, bars, e in rows:
+                if bars and h["symbol"] in symbols:
+                    done = sorted((b for b in bars if b.complete), key=lambda b: b.local_timestamp())
+                    if done and done[-1].local_timestamp().date().isoformat() == today:
+                        hist[h["symbol"]] = done
+            if not book.get("seeded") and not args.start_flat:
+                S.strategy_seed(book, hist, today)
+                orders = book["pending"]["orders"] if book.get("pending") else []
+            else:
+                orders = S.strategy_decide(book, hist, today)
+            book["seeded"] = book.get("seeded") or today
+            book["last_decided"] = today
+        S.save_book(book, S.STRATEGY_BOOK_PATH)
+    m = S.mark_to_market(book, prices)
+    return {"active": True, "strategy": strategy["strategy"], "params": strategy["params"], "rule": strategy["rule"],
+            "lab_test": strategy["test"], "hold_test_pnl": strategy["hold_test_pnl"], "beats_hold": strategy["beats_hold"],
+            "fills": fills, "orders_for_next_open": orders, "pending": book.get("pending"),
+            "open_positions": book["open"], "book": m}
+
+
+def _print_strategy(st):
+    if not st["active"]:
+        print("Lab strategy: not running (%s)." % st["why"])
+        return
+    t = st["lab_test"]
+    print("Lab strategy (%s %s): %s" % (st["strategy"], st["params"], st["rule"]))
+    print("  In the lab's unseen test years: INR %+.0f (%+.2f%%), %d trades, max drawdown %.1f%%; buy-and-hold %s" % (
+        t["pnl"], t["ret_pct"], t["trades"], t["max_dd_pct"],
+        "INR %+.0f" % st["hold_test_pnl"] if st["hold_test_pnl"] is not None else "n/a"))
+    if not st["beats_hold"]:
+        print("  Note: it did not beat simply holding in those years.")
+    b = st["book"]
+    print("  Strategy book (paper): equity INR %.0f (%+.0f), %d open, %d closed, %d won" % (
+        b["equity"], b["pnl"], b["open"], b["closed"], b["wins"]))
+    for f in st["fills"]:
+        print("  filled at today's open: " + f)
+    for sym, side in st["orders_for_next_open"]:
+        print("  >> STRATEGY ALERT: %s %s at the next open (paper book acts; on Groww it is your call)" % (side, sym))
 
 
 def cmd_kite_status(args, feed):
@@ -600,6 +666,9 @@ def main(argv=None):
     p.add_argument("action", nargs="?", help="journal: mark | resolve | replay | report")
     p.add_argument("--holdings", help="portfolio: holdings file (default portfolio/holdings.json)")
     p.add_argument("--virtual-capital", type=float, default=100_000.0, help="portfolio: virtual book size in INR")
+    p.add_argument("--start-flat", action="store_true",
+                   help="portfolio check: start a new lab-strategy book in cash instead of in the strategy's current positions")
+    p.add_argument("--lab", help="portfolio check: strategy lab results (default portfolio/lab.json)")
     p.add_argument("--final", action="store_true", help="portfolio check: end-of-day run (time exits apply)")
     p.add_argument("--preset", default="aplus", choices=["aplus", "plain"], help="journal rule")
     p.add_argument("--sessions", type=int, default=5, help="journal replay: how many past sessions")
