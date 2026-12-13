@@ -211,7 +211,7 @@ def data_status(authorization: str | None = Header(default=None)) -> dict[str, A
 def data_candles(
     symbol: str = Query(..., min_length=1, max_length=40),
     interval: str = Query("5m"),
-    days: int = Query(5, ge=1, le=400),
+    days: int = Query(5, ge=1, le=2000),
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Historical NSE candles through today's Kite session. Read-only."""

@@ -213,7 +213,7 @@ class RemoteKiteFeed:
         if interval == "1d":
             days = int(days * 1.5) + 10
         doc = self._get("/data/candles?symbol=%s&interval=%s&days=%d" % (
-            urllib.parse.quote(sym.upper()), interval, min(days, 400 if interval == "1d" else 60)))
+            urllib.parse.quote(sym.upper()), interval, min(days, 2000 if interval == "1d" else 60)))
         step = timedelta(minutes=BAR_MINUTES[interval])
         now = datetime.now(IST)
         out = []
