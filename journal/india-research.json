@@ -1,0 +1,259 @@
+{
+ "train": [
+  "2026-09-15",
+  "2026-11-12",
+  40
+ ],
+ "test": [
+  "2026-11-13",
+  "2026-12-11",
+  20
+ ],
+ "variants_tried": 192,
+ "qualified": 192,
+ "baseline": {
+  "rule": "no filter | stop mid | 1.0R | entries to 14:30",
+  "rules": {
+   "stop": "mid",
+   "target_r": "1.0",
+   "no_entries_after": "14:30:00",
+   "flat_by": "15:15:00",
+   "slippage_bps": "2.0",
+   "allow_short": "True",
+   "capital_inr": "100000.0",
+   "risk_pct": "0.5",
+   "filters": "()"
+  },
+  "train": {
+   "trades": 1909,
+   "win_rate": 49.2,
+   "targets": 807,
+   "stops": 784,
+   "flats": 318,
+   "avg_r_gross": -0.003,
+   "avg_r_net": -0.163,
+   "net_inr": -134688.99,
+   "costs_inr": 135856.33,
+   "profit_factor": 0.71,
+   "max_drawdown_inr": 144262.34
+  },
+  "test": {
+   "trades": 952,
+   "win_rate": 46.6,
+   "targets": 367,
+   "stops": 401,
+   "flats": 184,
+   "avg_r_gross": -0.042,
+   "avg_r_net": -0.201,
+   "net_inr": -79774.72,
+   "costs_inr": 67043.2,
+   "profit_factor": 0.66,
+   "max_drawdown_inr": 85469.64
+  }
+ },
+ "top": [
+  {
+   "rule": "index+volume+vwap | stop far | 2.0R | entries to 10:00",
+   "rules": {
+    "stop": "far",
+    "target_r": "2.0",
+    "no_entries_after": "10:00:00",
+    "flat_by": "15:15:00",
+    "slippage_bps": "2.0",
+    "allow_short": "True",
+    "capital_inr": "100000.0",
+    "risk_pct": "0.5",
+    "filters": "('index', 'volume', 'vwap')"
+   },
+   "train": {
+    "trades": 585,
+    "win_rate": 50.6,
+    "targets": 58,
+    "stops": 142,
+    "flats": 385,
+    "avg_r_gross": 0.152,
+    "avg_r_net": 0.055,
+    "net_inr": 15557.56,
+    "costs_inr": 27589.32,
+    "profit_factor": 1.15,
+    "max_drawdown_inr": 13502.57
+   },
+   "test": {
+    "trades": 323,
+    "win_rate": 46.1,
+    "targets": 18,
+    "stops": 86,
+    "flats": 219,
+    "avg_r_gross": 0.019,
+    "avg_r_net": -0.08,
+    "net_inr": -12777.01,
+    "costs_inr": 15494.98,
+    "profit_factor": 0.8,
+    "max_drawdown_inr": 20544.44
+   }
+  },
+  {
+   "rule": "index+volume | stop far | 2.0R | entries to 10:00",
+   "rules": {
+    "stop": "far",
+    "target_r": "2.0",
+    "no_entries_after": "10:00:00",
+    "flat_by": "15:15:00",
+    "slippage_bps": "2.0",
+    "allow_short": "True",
+    "capital_inr": "100000.0",
+    "risk_pct": "0.5",
+    "filters": "('index', 'volume')"
+   },
+   "train": {
+    "trades": 586,
+    "win_rate": 50.5,
+    "targets": 58,
+    "stops": 143,
+    "flats": 385,
+    "avg_r_gross": 0.15,
+    "avg_r_net": 0.053,
+    "net_inr": 15093.68,
+    "costs_inr": 27671.05,
+    "profit_factor": 1.14,
+    "max_drawdown_inr": 13502.57
+   },
+   "test": {
+    "trades": 323,
+    "win_rate": 46.1,
+    "targets": 18,
+    "stops": 86,
+    "flats": 219,
+    "avg_r_gross": 0.019,
+    "avg_r_net": -0.08,
+    "net_inr": -12777.01,
+    "costs_inr": 15494.98,
+    "profit_factor": 0.8,
+    "max_drawdown_inr": 20544.44
+   }
+  },
+  {
+   "rule": "index | stop far | 1.5R | entries to 10:00",
+   "rules": {
+    "stop": "far",
+    "target_r": "1.5",
+    "no_entries_after": "10:00:00",
+    "flat_by": "15:15:00",
+    "slippage_bps": "2.0",
+    "allow_short": "True",
+    "capital_inr": "100000.0",
+    "risk_pct": "0.5",
+    "filters": "('index',)"
+   },
+   "train": {
+    "trades": 875,
+    "win_rate": 51.7,
+    "targets": 164,
+    "stops": 236,
+    "flats": 475,
+    "avg_r_gross": 0.147,
+    "avg_r_net": 0.045,
+    "net_inr": 20069.61,
+    "costs_inr": 43570.23,
+    "profit_factor": 1.12,
+    "max_drawdown_inr": 24119.93
+   },
+   "test": {
+    "trades": 490,
+    "win_rate": 48.2,
+    "targets": 59,
+    "stops": 127,
+    "flats": 304,
+    "avg_r_gross": 0.046,
+    "avg_r_net": -0.057,
+    "net_inr": -13571.22,
+    "costs_inr": 24340.26,
+    "profit_factor": 0.86,
+    "max_drawdown_inr": 19413.47
+   }
+  },
+  {
+   "rule": "index | stop far | 2.0R | entries to 10:00",
+   "rules": {
+    "stop": "far",
+    "target_r": "2.0",
+    "no_entries_after": "10:00:00",
+    "flat_by": "15:15:00",
+    "slippage_bps": "2.0",
+    "allow_short": "True",
+    "capital_inr": "100000.0",
+    "risk_pct": "0.5",
+    "filters": "('index',)"
+   },
+   "train": {
+    "trades": 875,
+    "win_rate": 50.7,
+    "targets": 86,
+    "stops": 237,
+    "flats": 552,
+    "avg_r_gross": 0.147,
+    "avg_r_net": 0.045,
+    "net_inr": 19890.96,
+    "costs_inr": 43570.84,
+    "profit_factor": 1.12,
+    "max_drawdown_inr": 25257.83
+   },
+   "test": {
+    "trades": 490,
+    "win_rate": 47.8,
+    "targets": 27,
+    "stops": 127,
+    "flats": 336,
+    "avg_r_gross": 0.051,
+    "avg_r_net": -0.051,
+    "net_inr": -12208.86,
+    "costs_inr": 24341.02,
+    "profit_factor": 0.87,
+    "max_drawdown_inr": 20081.29
+   }
+  },
+  {
+   "rule": "index+vwap | stop far | 1.5R | entries to 10:00",
+   "rules": {
+    "stop": "far",
+    "target_r": "1.5",
+    "no_entries_after": "10:00:00",
+    "flat_by": "15:15:00",
+    "slippage_bps": "2.0",
+    "allow_short": "True",
+    "capital_inr": "100000.0",
+    "risk_pct": "0.5",
+    "filters": "('index', 'vwap')"
+   },
+   "train": {
+    "trades": 875,
+    "win_rate": 51.7,
+    "targets": 164,
+    "stops": 236,
+    "flats": 475,
+    "avg_r_gross": 0.148,
+    "avg_r_net": 0.045,
+    "net_inr": 20166.24,
+    "costs_inr": 43573.26,
+    "profit_factor": 1.12,
+    "max_drawdown_inr": 24119.93
+   },
+   "test": {
+    "trades": 489,
+    "win_rate": 48.3,
+    "targets": 59,
+    "stops": 126,
+    "flats": 304,
+    "avg_r_gross": 0.048,
+    "avg_r_net": -0.054,
+    "net_inr": -13004.6,
+    "costs_inr": 24283.91,
+    "profit_factor": 0.86,
+    "max_drawdown_inr": 19413.47
+   }
+  }
+ ],
+ "mode": "research",
+ "feed": "yahoo",
+ "failed": {}
+}

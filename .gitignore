@@ -1,0 +1,10 @@
+.env
+*.sqlite3
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+data/
+trader/
+# personal holdings and their virtual book stay out of git
+portfolio/
