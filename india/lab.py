@@ -33,6 +33,25 @@ def rsi_at(closes, n, i):
     return 100.0 if losses == 0 else 100 - 100 / (1 + gains / losses)
 
 
+def clean(bars: list) -> list:
+    """Drop bad prints: an open (or wick) far from both the previous and the same day's close.
+
+    Thinly traded ETFs sometimes print an opening trade 15-20% away that nobody could act on."""
+    from dataclasses import replace
+    out = []
+    for i, x in enumerate(bars):
+        if i:
+            pc = out[-1].close
+            if abs(x.close / pc - 1) < 0.08:
+                lo, hi = min(pc, x.close) * 0.92, max(pc, x.close) * 1.08
+                o = x.open if lo <= x.open <= hi else x.close
+                x = replace(x, open=o, high=min(x.high, hi) if x.high > hi else x.high,
+                            low=max(x.low, lo) if x.low < lo else x.low)
+                x = replace(x, high=max(x.high, x.open, x.close), low=min(x.low, x.open, x.close))
+        out.append(x)
+    return out
+
+
 # ---------------------------------------------------------------- rules
 # Each rule: f(state, bars, i, p) -> "buy" | "sell" | None, decided at the close of bar i.
 
@@ -68,6 +87,15 @@ def r_donchian(st, b, i, p):
     if st["in"] and b[i].close < lo:
         return "sell"
     return None
+
+
+def r_breakout_up(st, b, i, p):
+    """Donchian breakout, but only buy while the 50-day average is above the 200-day."""
+    if not st["in"]:
+        f, s = sma(st["c"], 50, i), sma(st["c"], 200, i)
+        if f is None or s is None or f <= s:
+            return None
+    return r_donchian(st, b, i, p)
 
 
 def r_dip(st, b, i, p):
@@ -132,6 +160,7 @@ RULES = {
     "trend": (r_trend, [{"n": 50}, {"n": 100}, {"n": 200}, {"n": 50, "band": 0.02}, {"n": 200, "band": 0.02}]),
     "cross": (r_cross, [{"f": 20, "s": 50}, {"f": 50, "s": 200}]),
     "breakout": (r_donchian, [{"entry": 20, "exit": 10}, {"entry": 55, "exit": 20}]),
+    "breakout_up": (r_breakout_up, [{"entry": 20, "exit": 10}, {"entry": 55, "exit": 20}]),
     "dip": (r_dip, [{"th": 5}, {"th": 10}]),
     "trail": (r_trail, [{"pct": 10}, {"pct": 15}, {"pct": 20}]),
     "swing": (r_swing, [{"stop": 4, "target": 6, "hold": 3}, {"stop": 5, "target": 10, "hold": 10},
@@ -142,6 +171,7 @@ DESCRIBE = {
     "trend": "own it only while the close is above its {n}-day average{band}",
     "cross": "own it while the {f}-day average is above the {s}-day average",
     "breakout": "buy a close above the {entry}-day high, sell a close below the {exit}-day low",
+    "breakout_up": "while the 50-day average is above the 200-day, buy a close above the {entry}-day high; sell a close below the {exit}-day low",
     "dip": "in an uptrend (above the 200-day average), buy when 2-day RSI drops under {th}; sell on a close above the 5-day average",
     "trail": "hold, sell after a {pct}% fall from the peak, buy back on a close above the 50-day average",
     "swing": "the holdings alerts: buy on a cross above the 50/200-day average, a 52-week high or RSI under 30; sell at -{stop}% / +{target}% on a close, a bearish alert, or after {hold} sessions",
@@ -171,13 +201,15 @@ class Result:
     costs: float
     exposure_pct: float
     marks: list  # (symbol, date, "BUY"/"SELL", price)
+    trade_pcts: list = None  # net % per closed trade, after charges
 
     def row(self):
         return {"strategy": self.name, "params": self.params, "rule": describe(self.name, self.params),
                 "start": self.start, "end": self.end, "pnl": round(self.pnl, 2), "ret_pct": round(self.ret_pct, 2),
                 "max_dd_pct": round(self.max_dd_pct, 2), "trades": self.trades, "wins": self.wins,
                 "win_pct": round(100 * self.wins / self.trades, 1) if self.trades else None,
-                "costs": round(self.costs, 2), "exposure_pct": round(self.exposure_pct, 1)}
+                "costs": round(self.costs, 2), "exposure_pct": round(self.exposure_pct, 1),
+                "avg_trade_pct": round(sum(self.trade_pcts) / len(self.trade_pcts), 2) if self.trade_pcts else None}
 
 
 def _drawdown_pct(curve) -> float:
@@ -203,7 +235,7 @@ def run_slices(name, hist: dict, d0: date, d1: date, capital: float, params: dic
     total_pnl = costs = 0.0
     trades = wins = 0
     exposure_days = all_days = 0
-    marks = []
+    marks, pcts = [], []
     per_sym: dict = {}   # symbol -> {date: slice value at that close}
     for s in syms:
         b = hist[s]
@@ -240,6 +272,7 @@ def run_slices(name, hist: dict, d0: date, d1: date, capital: float, params: dic
                     costs += cost
                     trades += 1
                     wins += (sell_v - entry_v - cost) > 0
+                    pcts.append((sell_v - entry_v - cost) / entry_v * 100)
                     marks.append((s, b[i + 1].local_timestamp().date().isoformat(), "SELL", round(px, 2)))
                     qty = 0
                     st["in"] = False
@@ -261,7 +294,7 @@ def run_slices(name, hist: dict, d0: date, d1: date, capital: float, params: dic
                 last_val[s] = cv[d]
         curve.append(sum(last_val.values()) + slice_ * (len(syms) - len(per_sym)))
     return Result(name, params, d0.isoformat(), d1.isoformat(), total_pnl, total_pnl / capital * 100,
-                  _drawdown_pct(curve), trades, wins, costs, 100 * exposure_days / max(1, all_days), marks)
+                  _drawdown_pct(curve), trades, wins, costs, 100 * exposure_days / max(1, all_days), marks, pcts)
 
 
 def run_rotation(hist: dict, d0: date, d1: date, capital: float, params: dict) -> Result:
@@ -271,7 +304,7 @@ def run_rotation(hist: dict, d0: date, d1: date, capital: float, params: dict) -
     cash, held = capital, {}  # sym -> (qty, entry_value)
     costs = 0.0
     trades = wins = 0
-    marks, curve = [], []
+    marks, curve, pcts = [], [], []
     exposure = 0
     pending = None
     for n, d in enumerate(dates):
@@ -288,6 +321,7 @@ def run_rotation(hist: dict, d0: date, d1: date, capital: float, params: dict) -
                     costs += cost
                     trades += 1
                     wins += (q * px - ev - cost) > 0
+                    pcts.append((q * px - ev - cost) / ev * 100)
                     marks.append((s, d.isoformat(), "SELL", round(px, 2)))
             buys = [s for s in want if s not in held and d in pos[s]]
             if buys:
@@ -327,7 +361,7 @@ def run_rotation(hist: dict, d0: date, d1: date, capital: float, params: dict) -
         costs += owed
     pnl = final - capital
     return Result("rotation", params, d0.isoformat(), d1.isoformat(), pnl, pnl / capital * 100, _drawdown_pct(curve),
-                  trades, wins, costs, 100 * exposure / max(1, len(curve)), marks)
+                  trades, wins, costs, 100 * exposure / max(1, len(curve)), marks, pcts)
 
 
 ROTATION_GRID = [{"k": k, "lb": lb, "every": e} for k in (3, 5) for lb in (63, 126) for e in (21,)]
@@ -361,6 +395,45 @@ def walk_forward(hist: dict, train: tuple, test: tuple, capital: float = 100_000
     out["hold"]["per_symbol"] = per_symbol("hold", hist, *test, {})
     for f in out["families"]:
         f["per_symbol"] = per_symbol(f["strategy"], hist, *test, f["params"])
+    return out
+
+
+CANDIDATES = [("hold", {}), ("cross", {"f": 50, "s": 200}), ("trend", {"n": 200, "band": 0.02}),
+              ("breakout", {"entry": 55, "exit": 20}), ("breakout_up", {"entry": 55, "exit": 20}),
+              ("trail", {"pct": 20}), ("rotation", {"k": 5, "lb": 126, "every": 21}), ("dip", {"th": 5})]
+
+
+def yearly(hist: dict, years: list, capital: float = 100_000.0, candidates=CANDIDATES) -> list[dict]:
+    """Each candidate scored calendar year by calendar year (each year starts from fresh cash)."""
+    out = []
+    for name, p in candidates:
+        rs = [evaluate(name, hist, a, b, capital, p) for a, b in years]
+        pcts = [x for r in rs for x in (r.trade_pcts or [])]
+        out.append({"strategy": name, "params": p, "rule": describe(name, p),
+                    "years": {str(a.year): {"ret_pct": round(r.ret_pct, 2), "max_dd_pct": round(r.max_dd_pct, 2),
+                                            "trades": r.trades} for (a, b), r in zip(years, rs)},
+                    "total_pct": round(sum(r.ret_pct for r in rs), 2),
+                    "worst_dd_pct": round(max(r.max_dd_pct for r in rs), 2),
+                    "years_positive": sum(r.ret_pct > 0 for r in rs),
+                    "trades": len(pcts), "avg_trade_pct": round(sum(pcts) / len(pcts), 2) if pcts else None,
+                    "marks": [m for r in rs for m in r.marks]})
+    return out
+
+
+def rolling_pick(hist: dict, first: date, years: list, capital: float = 100_000.0) -> list[dict]:
+    """Honest walk-forward: for each year, pick the variant with the best (return - half drawdown) on
+    every earlier year, then score that pick on the year it never saw."""
+    grids = {k: v[1] for k, v in RULES.items()}
+    grids["rotation"] = ROTATION_GRID
+    variants = [(n, p) for n, g in grids.items() for p in g]
+    out = []
+    for a, b in years:
+        tr = (first, date(a.year - 1, 12, 31))
+        best = max(variants, key=lambda v: (lambda r: r.ret_pct - 0.5 * r.max_dd_pct)(evaluate(v[0], hist, *tr, capital, v[1])))
+        t = evaluate(best[0], hist, a, b, capital, best[1])
+        h = evaluate("hold", hist, a, b, capital, {})
+        out.append({"year": a.year, "picked": best[0], "params": best[1], "ret_pct": round(t.ret_pct, 2),
+                    "max_dd_pct": round(t.max_dd_pct, 2), "hold_pct": round(h.ret_pct, 2), "hold_dd_pct": round(h.max_dd_pct, 2)})
     return out
 
 

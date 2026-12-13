@@ -439,10 +439,11 @@ def cmd_journal(args, feed):
 
 def _holding_history(feed, holdings, days=260):
     from india.feeds import parse_yahoo_chart, _yahoo_chart
+    yrange = "10y" if days > 1240 else "5y" if days > 490 else "2y"
     def one(h):
         try:
             if h.get("yahoo"):
-                return h, parse_yahoo_chart(_yahoo_chart(h["yahoo"], "2y", "1d"), "1d")[-(days + 11):], None
+                return h, parse_yahoo_chart(_yahoo_chart(h["yahoo"], yrange, "1d"), "1d")[-(days + 11):], None
             return h, feed.bars(h["symbol"], "1d", days), None
         except (FeedError, ValueError) as e:
             return h, None, str(e)
@@ -450,12 +451,89 @@ def _holding_history(feed, holdings, days=260):
         return list(pool.map(one, holdings))
 
 
+def _lab_gate_stats(lab_doc):
+    """The confidence gate reads the breakout rule's backtest (portfolio lab). Your holdings are partly
+    survivors of a big run, so the rule must also hold up on NIFTY 50: the weaker of the two counts."""
+    rows = [r for key in ("holdings", "nifty50") for r in (lab_doc or {}).get(key, [])
+            if r["strategy"] == "breakout_up" and r["trades"]]
+    if len(rows) < 2:
+        return {}
+    return {"breakout_up": {"trades": min(r["trades"] for r in rows),
+                            "avg_pct": min(r["avg_trade_pct"] for r in rows), "net": None}}
+
+
+def _portfolio_lab(args, feed, holdings):
+    """Score the strategy families on ~5 years of your holdings' daily bars (and NIFTY 50 as a check)."""
+    from datetime import date as _date
+    from india import lab as L
+    from india.universe import load_symbols
+    tradable = [h for h in holdings if h["kind"] not in ("debt", "gold")]
+    rows = _holding_history(feed, tradable, days=2000)
+    hist = {h["symbol"]: L.clean(sorted([b for b in bars if b.complete], key=lambda b: b.local_timestamp()))
+            for h, bars, e in rows if bars}
+    hist = {s: b for s, b in hist.items() if len(b) >= 600}
+    last = max(b[-1].local_timestamp().date() for b in hist.values())
+    ready = sorted(b[200].local_timestamp().date() for b in hist.values())   # 200 sessions of warmup
+    start = ready[int(len(ready) * 0.8)]                                    # when most holdings are ready
+    years = [(max(start, _date(y, 1, 1)), min(_date(y, 12, 31), last)) for y in range(start.year, last.year + 1)]
+    doc = {"generated": datetime.now(IST).isoformat(timespec="minutes"), "feed": feed.name,
+           "symbols": sorted(hist), "years": [y[0].year for y in years], "from": years[0][0].isoformat(), "to": last.isoformat(),
+           "holdings": L.yearly(hist, years), "rolling": L.rolling_pick(hist, years[0][0], years[1:])}
+    if not args.no_write:
+        n50 = [(s, b) for s, b, e in [(s,) + _safe_bars(feed, s) for s in load_symbols(None)] if b]
+        nh = {s: L.clean(sorted([x for x in b if x.complete], key=lambda x: x.local_timestamp())) for s, b in n50}
+        doc["nifty50"] = [dict(r, marks=[]) for r in L.yearly({s: b for s, b in nh.items() if len(b) >= 600}, years)]
+        os.makedirs("portfolio", exist_ok=True)
+        with open(os.path.join("portfolio", "lab.json"), "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, indent=1, default=str)
+        from india import holdings_report as HR
+        full = {h["symbol"]: L.clean(sorted([b for b in bars if b.complete], key=lambda b: b.local_timestamp()))
+                for h, bars, e in _holding_history(feed, holdings, days=2000) if bars}
+        report = args.report or os.path.join("portfolio", "holdings-report.html")
+        with open(report, "w", encoding="utf-8") as fh:
+            fh.write(HR.build(doc, full, holdings, datetime.now(IST)))
+        doc["report"] = report
+    if args.json:
+        print(json.dumps({k: v for k, v in doc.items()}, indent=2, default=str))
+        return 0
+    print("Strategy lab on %d holdings, %s feed, %s to %s, years %s (each year from fresh INR 100000, delivery charges)" % (
+        len(hist), feed.name, doc["from"], doc["to"], ", ".join(str(y) for y in doc["years"])))
+    for label in ("holdings", "nifty50"):
+        if label not in doc:
+            continue
+        print("  %s:" % label)
+        for r in doc[label]:
+            print("    %-36s %s | total %+6.1f%%, worst drawdown %4.1f%%, %d/%d years up" % (
+                r["strategy"] + " " + json.dumps(r["params"]),
+                " ".join("%+6.1f" % v["ret_pct"] for v in r["years"].values()),
+                r["total_pct"], r["worst_dd_pct"], r["years_positive"], len(r["years"])))
+    if doc.get("report"):
+        print("  report: " + doc["report"])
+    print("  honest walk-forward (pick on earlier years, score on the next):")
+    for r in doc["rolling"]:
+        print("    %d: picked %s %s -> %+.1f%% (drawdown %.1f%%); holding: %+.1f%% (%.1f%%)" % (
+            r["year"], r["picked"], json.dumps(r["params"]), r["ret_pct"], r["max_dd_pct"], r["hold_pct"], r["hold_dd_pct"]))
+    return 0
+
+
+def _safe_bars(feed, sym):
+    try:
+        return feed.bars(sym, "1d", 2000), None
+    except (FeedError, ValueError) as e:
+        return None, str(e)
+
+
 def cmd_portfolio(args, feed):
     """portfolio check | replay: your holdings, their alerts, and the virtual swing book."""
     from india import portfolio as P
     from india import swing as S
+    from india import guard as G
     action = args.action or "check"
+    if action not in ("check", "replay", "lab"):
+        raise SystemExit("portfolio: use check | replay | lab")
     holdings = P.load_holdings(args.holdings or P.HOLDINGS_PATH)
+    if action == "lab":
+        return _portfolio_lab(args, feed, holdings)
     rows = _holding_history(feed, holdings)
     failed = {h["symbol"]: e for h, b, e in rows if e}
     rules = S.SwingRules(capital=args.virtual_capital)
@@ -496,31 +574,37 @@ def cmd_portfolio(args, feed):
         analyses[h["symbol"]] = a
     summary = P.summarize(list(analyses.values()))
     alerts = P.new_alerts(list(analyses.values()), summary, now.date())
-    book = S.load_book() or S.new_book(rules)
     today = now.date().isoformat()
     market_day = any(a["as_of"] == today for a in analyses.values())
-    trades = []
+    # the strategy lab's choice for live paper use: trend guard + uptrend breakout book (india/guard.py)
+    hist = {h["symbol"]: sorted(bars, key=lambda b: b.local_timestamp()) for h, bars, e in rows if bars}
+    gbook = G.load() or G.new_book(holdings, today)
+    trades, trend_events = [], []
     if market_day:
-        book.setdefault("sessions", [])
-        if today not in book["sessions"]:
-            book["sessions"].append(today)
-        trades = S.step(book, {s: a for s, a in analyses.items() if a["as_of"] == today}, today, rules, final=args.final)
-        S.save_book(book)
+        if not gbook["start_prices"]:   # start from the last close before today
+            gbook["start_prices"] = {s: (b[-2] if b[-1].local_timestamp().date().isoformat() == today else b[-1]).close
+                                     for s, b in hist.items() if len(b) > 1}
+        trades, trend_events = G.step(gbook, holdings, hist, today, final=args.final)
+        G.save(gbook)
     prices = {s: a["price"] for s, a in analyses.items()}
-    m = S.mark_to_market(book, prices)
-    strat = _strategy_step(S, args, rows, analyses, holdings, today, market_day, rules.capital, prices)
-    replay = None
-    if os.path.exists(replay_path):
-        with open(replay_path, encoding="utf-8") as fh:
-            replay = json.load(fh)
-    confident = S.confident_rules(replay["by_rule"], book) if replay else []
+    m = G.mark(gbook, prices)
+    alerts = alerts + ["TREND " + text for key, text in trend_events]
+    lab_path = os.path.join("portfolio", "lab.json")
+    lab_doc = None
+    if os.path.exists(lab_path):
+        with open(lab_path, encoding="utf-8") as fh:
+            lab_doc = json.load(fh)
+    confident = S.confident_rules(_lab_gate_stats(lab_doc), {"closed": [dict(t, why="breakout_up", net_pct=t["net"] / (t["entry"] * t["qty"]) * 100) for t in gbook["breakout"]["closed"]],
+                                                            "sessions": gbook["sessions"]}) if lab_doc else []
+    strat = _strategy_step(S, args, rows, analyses, holdings, today, market_day, args.virtual_capital, prices)
     groww = []
     for line in trades:
-        if line.startswith("BUY") and any("(%s)" % r in line for r in confident):
+        if line.startswith("BREAKOUT BUY") and "breakout_up" in confident:
             groww.append("CONSIDER ON GROWW (you place it, your decision): " + line)
     payload = {"time": now.strftime("%Y-%m-%d %H:%M"), "feed": feed.name, "market_day": market_day,
                "portfolio": summary, "alerts": alerts, "virtual_trades": trades, "virtual_book": m,
-               "open_positions": book["open"], "confident_rules": confident, "groww_alerts": groww,
+               "trend": G.standing(hist, holdings),
+               "open_positions": gbook["breakout"]["open"], "confident_rules": confident, "groww_alerts": groww,
                "strategy": strat, "failed": failed}
     if args.json:
         print(json.dumps(payload, indent=2, default=str))
@@ -531,15 +615,19 @@ def cmd_portfolio(args, feed):
         print("New alerts:" if alerts else "No new alerts.")
         for a in alerts:
             print("  - " + a)
-        print("Virtual book (paper, INR %.0f start): equity INR %.0f (%+.0f), %d open, %d closed, %d won" % (
-            book["capital"], m["equity"], m["pnl"], m["open"], m["closed"], m["wins"]))
+        print("Shadow books on your real quantities since %s (%d sessions): do-nothing INR %+.0f, trend guard INR %+.0f "
+              "(guard minus do-nothing INR %+.0f)" % (m["since"], m["sessions"], m["hold_pnl"], m["guard_pnl"], m["guard_minus_hold"]))
+        if m["guard_out"] or m["guard_pending"]:
+            print("  guard is out of: %s; next open: %s" % (", ".join(m["guard_out"]) or "-", ", ".join(m["guard_pending"]) or "-"))
+        print("Breakout book (paper, INR 100000): INR %+.0f, open %s, %d closed, next open: %s" % (
+            m["breakout_pnl"], ", ".join(m["breakout_open"]) or "-", m["breakout_closed"], ", ".join(m["breakout_pending"]) or "-"))
         for t in trades:
             print("  " + t)
         if groww:
             for g in groww:
                 print("  >> " + g)
         else:
-            print("  No rule has earned real-money alerts yet (needs %d+ replay trades averaging %.1f%%+ after "
+            print("  No rule has earned real-money alerts yet (needs %d+ backtest trades averaging %.1f%%+ after "
                   "charges and a profitable %d-session paper record)." % (S.CONFIDENCE["min_replay_trades"],
                   S.CONFIDENCE["min_replay_avg_pct"], S.CONFIDENCE["min_live_sessions"]))
         _print_strategy(strat)
@@ -663,17 +751,17 @@ def cmd_news(args, feed):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["daily", "orb", "backtest", "research", "journal", "news", "kite-status", "portfolio"])
-    p.add_argument("action", nargs="?", help="journal: mark | resolve | replay | report")
+    p.add_argument("action", nargs="?", help="journal: mark | resolve | replay | report; portfolio: check | replay | lab")
     p.add_argument("--holdings", help="portfolio: holdings file (default portfolio/holdings.json)")
     p.add_argument("--virtual-capital", type=float, default=100_000.0, help="portfolio: virtual book size in INR")
     p.add_argument("--start-flat", action="store_true",
                    help="portfolio check: start a new lab-strategy book in cash instead of in the strategy's current positions")
-    p.add_argument("--lab", help="portfolio check: strategy lab results (default portfolio/lab.json)")
+    p.add_argument("--lab", help="portfolio check: walk-forward strategy lab results (default portfolio/walk-forward.json)")
     p.add_argument("--final", action="store_true", help="portfolio check: end-of-day run (time exits apply)")
     p.add_argument("--preset", default="aplus", choices=["aplus", "plain"], help="journal rule")
     p.add_argument("--sessions", type=int, default=5, help="journal replay: how many past sessions")
     p.add_argument("--journal", help="journal file (default journal/india-paper-journal.json)")
-    p.add_argument("--report", help="report file (default journal/india-report.html)")
+    p.add_argument("--report", help="report file (default journal/india-report.html; portfolio lab: portfolio/holdings-report.html)")
     p.add_argument("--feed", default=os.getenv("INDIA_FEED", "yahoo"), choices=["auto", "yahoo", "kite", "kite-remote"])
     p.add_argument("--symbols")
     p.add_argument("--universe-file")

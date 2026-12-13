@@ -100,7 +100,9 @@ class YahooFeed:
         if interval not in ("5m", "15m", "1d"):
             raise FeedError("Unsupported interval %s" % interval)
         if interval == "1d":
-            rng = "1y" if days > 180 else "6mo" if days > 90 else "3mo"
+            # days counts sessions here (about 248 a year)
+            rng = ("10y" if days > 1240 else "5y" if days > 490 else "2y" if days > 240
+                   else "1y" if days > 120 else "6mo" if days > 60 else "3mo")
         else:
             rng = "%dd" % min(max(days, 1), 60)
         return parse_yahoo_chart(_yahoo_chart(yahoo_symbol(sym), rng, interval), interval)
