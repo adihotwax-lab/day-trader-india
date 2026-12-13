@@ -232,7 +232,17 @@ def get_feed(name: str):
         return KiteFeed()
     if name == "kite-remote":
         return RemoteKiteFeed()
-    raise FeedError("Unknown feed %r (yahoo, kite or kite-remote)" % name)
+    if name == "auto":
+        # Kite through the hosted backend when today's login is in place, otherwise Yahoo.
+        if os.environ.get("INDIA_DATA_URL", "").strip():
+            try:
+                remote = RemoteKiteFeed()
+                if remote.status().get("logged_in_today"):
+                    return remote
+            except FeedError:
+                pass
+        return YahooFeed()
+    raise FeedError("Unknown feed %r (auto, yahoo, kite or kite-remote)" % name)
 
 
 def group_by_day(candles: list[Candle]) -> dict[date, list[Candle]]:

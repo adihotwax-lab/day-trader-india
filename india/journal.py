@@ -42,7 +42,7 @@ def save(doc: dict, path: str = JOURNAL_PATH) -> None:
 
 
 def mark_day(doc: dict, hist, day: date, rules: ORBRules, preset: str, mode: str, now: datetime,
-             max_per_day: int) -> list[dict]:
+             max_per_day: int, feed: str = "yahoo") -> list[dict]:
     """Add a mark for every symbol whose setup fired on `day` using bars complete by `now`."""
     known = {m["id"] for m in doc["marks"]}
     found = []
@@ -74,7 +74,7 @@ def mark_day(doc: dict, hist, day: date, rules: ORBRules, preset: str, mode: str
             "marked_at": now.strftime("%Y-%m-%d %H:%M") if mode == "live" else None,
             "entry": round(entry, 2), "stop": round(stop, 2), "target": round(target, 2), "qty": qty,
             "range_high": sig.opening_range_high, "range_low": sig.opening_range_low,
-            "rank": rank, "within_limit": rank <= max_per_day, "status": "open",
+            "rank": rank, "within_limit": rank <= max_per_day, "status": "open", "feed": feed,
         }
         doc["marks"].append(m)
         added.append(m)

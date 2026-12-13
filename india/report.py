@@ -309,7 +309,8 @@ def market_flow(hist, day: date):
     return {"moves": moves, "sectors": sectors, "index": idx, "index_prev_close": pidx[-1].close if pidx else None}
 
 
-def build(doc: dict, hist, generated: datetime, research: dict | None = None, preset: str = "aplus") -> str:
+def build(doc: dict, hist, generated: datetime, research: dict | None = None, preset: str = "aplus",
+          feed: str = "yahoo") -> str:
     marks = [m for m in doc["marks"] if m["preset"] == preset]
     days = sorted({m["day"] for m in marks})
     latest = date.fromisoformat(days[-1]) if days else (hist.sessions[-1] if hist.sessions else None)
@@ -327,7 +328,8 @@ def build(doc: dict, hist, generated: datetime, research: dict | None = None, pr
         headline = "Filtered NSE breakouts: no settled marks yet"
     h.append("<h1>%s</h1>" % headline)
     h.append("<p class='sub'>Paper forward test of the 15-minute opening-range breakout on the NIFTY 50. Marked, never traded. "
-             "Generated %s IST from Yahoo 5-minute bars.</p>" % esc(generated.strftime("%a %d %b %Y, %H:%M")))
+             "Generated %s IST from %s 5-minute bars.</p>" % (esc(generated.strftime("%a %d %b %Y, %H:%M")),
+                                                                esc({"kite-remote": "Zerodha Kite", "kite": "Zerodha Kite"}.get(feed, "Yahoo"))))
     # tiles
     def tile(k, v, cls=""):
         return "<div class='tile'><div class='k'>%s</div><div class='v %s'>%s</div></div>" % (esc(k), cls, v)

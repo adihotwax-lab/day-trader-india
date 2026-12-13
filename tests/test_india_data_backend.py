@@ -103,3 +103,22 @@ class RemoteFeed(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AutoFeed(unittest.TestCase):
+    def test_falls_back_to_yahoo(self):
+        from india import feeds
+        old = os.environ.pop("INDIA_DATA_URL", None)
+        try:
+            self.assertEqual(feeds.get_feed("auto").name, "yahoo")
+            os.environ["INDIA_DATA_URL"] = "https://backend.example"
+            real = feeds.RemoteKiteFeed.status
+            feeds.RemoteKiteFeed.status = lambda self: {"logged_in_today": False}
+            self.assertEqual(feeds.get_feed("auto").name, "yahoo")
+            feeds.RemoteKiteFeed.status = lambda self: {"logged_in_today": True}
+            self.assertEqual(feeds.get_feed("auto").name, "kite-remote")
+            feeds.RemoteKiteFeed.status = real
+        finally:
+            os.environ.pop("INDIA_DATA_URL", None)
+            if old is not None:
+                os.environ["INDIA_DATA_URL"] = old

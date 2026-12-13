@@ -390,7 +390,7 @@ def cmd_journal(args, feed):
         if today not in hist.sessions:
             print("No NSE session today (%s): nothing to mark." % today)
             return 1
-        added = J.mark_day(doc, hist, today, rules, args.preset, "live", now, cfg.max_trades_per_day)
+        added = J.mark_day(doc, hist, today, rules, args.preset, "live", now, cfg.max_trades_per_day, feed.name)
         lines.append("Marked %d new setups at %s IST:" % (len(added), now.strftime("%H:%M")))
         for m in added:
             lines.append("  %-11s %-10s at %s  entry %s  stop %s  target %s  %d sh%s" % (
@@ -402,7 +402,7 @@ def cmd_journal(args, feed):
             close = datetime.combine(d, time(15, 30), tzinfo=IST)
             if close > now:
                 continue
-            added = J.mark_day(doc, hist, d, rules, args.preset, "replay", close, cfg.max_trades_per_day)
+            added = J.mark_day(doc, hist, d, rules, args.preset, "replay", close, cfg.max_trades_per_day, feed.name)
             lines.append("Replayed %s: %d marks" % (d, len(added)))
     if action in ("resolve", "replay", "report"):
         settled = J.resolve(doc, hist, rules_of, now)
@@ -418,7 +418,7 @@ def cmd_journal(args, feed):
     if os.path.exists(RESEARCH_PATH):
         with open(RESEARCH_PATH, encoding="utf-8") as fh:
             research = json.load(fh)
-    page = build(doc, hist, now, research, args.preset)
+    page = build(doc, hist, now, research, args.preset, feed.name)
     report_path = args.report or os.path.join("journal", "india-report.html")
     with open(report_path, "w", encoding="utf-8") as fh:
         fh.write(page)
@@ -494,7 +494,7 @@ def main(argv=None):
     p.add_argument("--sessions", type=int, default=5, help="journal replay: how many past sessions")
     p.add_argument("--journal", help="journal file (default journal/india-paper-journal.json)")
     p.add_argument("--report", help="report file (default journal/india-report.html)")
-    p.add_argument("--feed", default=os.getenv("INDIA_FEED", "yahoo"), choices=["yahoo", "kite", "kite-remote"])
+    p.add_argument("--feed", default=os.getenv("INDIA_FEED", "yahoo"), choices=["auto", "yahoo", "kite", "kite-remote"])
     p.add_argument("--symbols")
     p.add_argument("--universe-file")
     p.add_argument("--date", help="YYYY-MM-DD (orb), default the latest session")
