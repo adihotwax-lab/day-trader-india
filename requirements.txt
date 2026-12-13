@@ -1,1 +1,5 @@
--r requirements-india.txt
+# Backend dependencies (same as requirements-india.txt; Railway installs this file on its own)
+kiteconnect>=5.0.0,<6.0.0
+fastapi>=0.110,<1.0
+uvicorn[standard]>=0.27,<1.0
+python-dotenv>=1.0,<2.0
