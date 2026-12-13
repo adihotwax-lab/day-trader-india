@@ -101,5 +101,15 @@ class LiveBook(unittest.TestCase):
         self.assertEqual(S.strategy_decide(book, {"AAA": daily(up), "BBB": daily(flat)}, "d2"), [])
 
 
+    def test_seed_starts_in_the_strategys_current_positions(self):
+        lab = dict(LAB, families=[fam("breakout", {"entry": 20, "exit": 10}, 1, 1)])
+        book = S.new_strategy_book(S.pick_strategy(lab), ["AAA", "BBB"], 100_000)
+        broke_out = [100.0] * 40 + [110.0] * 5        # broke above its 20-day high, not yet below the 10-day low
+        broke_down = [100.0] * 30 + [110.0] * 5 + [90.0] * 10  # bought, then sold
+        self.assertEqual(S.strategy_seed(book, {"AAA": daily(broke_out), "BBB": daily(broke_down)}, "d1"),
+                         [["AAA", "BUY"]])
+        self.assertEqual(book["pending"], {"decided": "d1", "orders": [["AAA", "BUY"]]})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -340,3 +340,30 @@ def strategy_decide(book: dict, hist: dict, day: str) -> list[list[str]]:
                 orders.append([s, "SELL"])
     book["pending"] = {"decided": day, "orders": orders} if orders else None
     return orders
+
+
+def strategy_seed(book: dict, hist: dict, day: str) -> list[list[str]]:
+    """For a new book: walk the rule over the history it has, and queue a buy at the next
+    open for every holding the strategy would be in now, so the paper book starts where the
+    backtested strategy stands instead of waiting weeks for fresh signals. Rotation decides
+    its first basket on its own at the first close, so it needs no seeding."""
+    from .lab import RULES
+    if book["strategy"] == "rotation":
+        return []
+    fn = RULES[book["strategy"]][0]
+    orders = []
+    for s, b in sorted(hist.items()):
+        c = [x.close for x in b]
+        st = {"in": False, "c": c, "never_in": True}
+        for i in range(len(b)):
+            sig = fn(st, b, i, book["params"])
+            if sig == "buy" and not st["in"]:
+                st.update({"in": True, "never_in": False, "peak": c[i]})
+            elif sig == "sell" and st["in"]:
+                st["in"] = False
+                st.pop("peak", None)
+        if st["in"]:
+            orders.append([s, "BUY"])
+    book["pending"] = {"decided": day, "orders": orders} if orders else None
+    book["seeded"] = day
+    return orders

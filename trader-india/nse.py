@@ -576,7 +576,12 @@ def _strategy_step(S, args, rows, analyses, holdings, today, market_day, capital
                     done = sorted((b for b in bars if b.complete), key=lambda b: b.local_timestamp())
                     if done and done[-1].local_timestamp().date().isoformat() == today:
                         hist[h["symbol"]] = done
-            orders = S.strategy_decide(book, hist, today)
+            if not book.get("seeded") and not args.start_flat:
+                S.strategy_seed(book, hist, today)
+                orders = book["pending"]["orders"] if book.get("pending") else []
+            else:
+                orders = S.strategy_decide(book, hist, today)
+            book["seeded"] = book.get("seeded") or today
             book["last_decided"] = today
         S.save_book(book, S.STRATEGY_BOOK_PATH)
     m = S.mark_to_market(book, prices)
@@ -661,6 +666,8 @@ def main(argv=None):
     p.add_argument("action", nargs="?", help="journal: mark | resolve | replay | report")
     p.add_argument("--holdings", help="portfolio: holdings file (default portfolio/holdings.json)")
     p.add_argument("--virtual-capital", type=float, default=100_000.0, help="portfolio: virtual book size in INR")
+    p.add_argument("--start-flat", action="store_true",
+                   help="portfolio check: start a new lab-strategy book in cash instead of in the strategy's current positions")
     p.add_argument("--lab", help="portfolio check: strategy lab results (default portfolio/lab.json)")
     p.add_argument("--final", action="store_true", help="portfolio check: end-of-day run (time exits apply)")
     p.add_argument("--preset", default="aplus", choices=["aplus", "plain"], help="journal rule")
