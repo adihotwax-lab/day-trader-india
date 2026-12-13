@@ -51,6 +51,8 @@ class Repo(unittest.TestCase):
             "paper",
             "railway.json",
             "requirements-india.txt",
+            "requirements.txt",
+            ".python-version",
         }
 
         self.assertTrue(expected.issubset(root), "Original repository files or skills are missing")
