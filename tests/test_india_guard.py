@@ -22,6 +22,10 @@ def daily(closes, start=datetime(2025, 1, 1, 9, 15, tzinfo=IST), opens=None):
     return out
 
 
+def describe_ok(name, params):
+    return bool(L.describe(name, params))
+
+
 def day(bars, i):
     return bars[i].local_timestamp().date().isoformat()
 
@@ -62,6 +66,20 @@ class Lab(unittest.TestCase):
         self.assertEqual(set(rows[0]["years"]), {"2024", "2025"})
         picks = L.rolling_pick({"X": bars}, date(2023, 9, 1), years)
         self.assertEqual([p["year"] for p in picks], [2024, 2025])
+
+
+    def test_every_daily_family_runs(self):
+        import math
+        closes = [100 + 10 * math.sin(i / 15) + i * 0.05 for i in range(400)]
+        bars = daily(closes, opens=[closes[0]] + closes[:-1])
+        d0, d1 = bars[260].local_timestamp().date(), bars[-1].local_timestamp().date()
+        for name, (_, grid) in L.RULES.items():
+            for params in grid:
+                r = L.evaluate(name, {"X": bars, "Y": bars}, d0, d1, 100_000, params)
+                self.assertGreater(r.ret_pct, -100, (name, params))
+                self.assertTrue(describe_ok(name, params))
+        for params in L.ROTATION_GRID:
+            self.assertGreater(L.evaluate("rotation", {"X": bars, "Y": bars}, d0, d1, 100_000, params).ret_pct, -100)
 
 
 class Guard(unittest.TestCase):

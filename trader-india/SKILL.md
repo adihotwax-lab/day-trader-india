@@ -41,6 +41,8 @@ python3 "${CLAUDE_SKILL_DIR}/nse.py" research                       # walk-forwa
 python3 "${CLAUDE_SKILL_DIR}/nse.py" journal mark                   # during the session (10:05 IST): mark today's setups
 python3 "${CLAUDE_SKILL_DIR}/nse.py" journal resolve                # after 15:30: settle them, rebuild the report
 python3 "${CLAUDE_SKILL_DIR}/nse.py" journal replay --sessions 5    # mark past sessions afterwards (a preview, not a test)
+python3 "${CLAUDE_SKILL_DIR}/nse.py" strategies --feed auto --days 400  # intraday strategy lab: every setup family, walk-forward
+python3 "${CLAUDE_SKILL_DIR}/nse.py" journal mark --preset lab      # paper-mark the lab's current pick
 ```
 
 ## The paper forward test (journal)
@@ -97,6 +99,52 @@ signal).
   INR 20 an order, STT 0.025 % on the sell side, NSE transaction charge, SEBI
   fee, 18 % GST, stamp duty 0.003 % on the buy side) plus slippage on entry
   and on stop or flat exits. Check the user's contract note for exact rates.
+
+## Intraday strategy lab (champion and challenger)
+
+`strategies` tests the well-known intraday setups on NIFTY 50 5-minute bars,
+212 settings in all (`india/setups.py`, `india/intraday_lab.py`):
+
+- opening-range breakout, 15 or 30 minutes, with filters: NIFTY agrees,
+  relative strength, after a narrow-range or inside day, 20-day trend, VWAP;
+- break of yesterday's high or low;
+- gap fade, and gap-and-go;
+- VWAP stretch reversion, and VWAP pullback on a trend day;
+- afternoon momentum into the close;
+- opening drive.
+
+Every trade pays MIS charges plus 2 bps slippage. The account is capped at
+5 trades a day, each risking INR 500 of INR 1 lakh.
+
+How the champion is judged:
+
+- Anchored walk-forward: pick the best setting on the earlier blocks of
+  sessions, then score it on the next block, which it never saw.
+- The champion is **promoted** only if the pick-the-best process made money on
+  60+ unseen trades AND its latest unseen block (20+ trades) was profitable.
+- Otherwise it stays a paper challenger. `journal mark/resolve --preset lab`
+  marks it anyway, so it builds a forward record, but alerts call it
+  unproven.
+- Writes `journal/india-strategy-lab.json`. Re-run weekly (Friday after the
+  close). Same code for the lab and the marks, so what is tested is what is
+  marked.
+- History: Yahoo serves 60 days of 5-minute bars. The Railway backend pages
+  Kite in 90-day windows for up to 400 days, once the backend on `main` has
+  that change. Until then it falls back to 60 days.
+
+Findings, Dec 2026 (60 sessions, Kite and Yahoo agree):
+
+- No family survives walk-forward. The unseen record was -0.20R a trade.
+- Gross edge is about 0R. Charges cost about 0.1R a trade at INR 500 risk.
+- In-sample, gap fades (1.5%+ gaps) and trend-filtered ORB were the least bad.
+  VWAP reversion and yesterday's high/low breaks were the worst.
+- Treat any single month's winner as noise until it passes the gate.
+
+Daily-bar families added to `portfolio lab` in the same upgrade: Supertrend,
+MACD, Bollinger reversion, 52-week-high breakout, NR7 breakout, Minervini trend
+template, and risk-adjusted momentum rotation. On holdings and NIFTY 50
+(2022-26), none beat buy-and-hold. The walk-forward pick tied hold on holdings
+and lost to it on NIFTY 50. MACD and Bollinger lost after charges.
 
 ## Holdings: strategy lab and trend guard
 

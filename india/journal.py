@@ -110,8 +110,63 @@ def resolve(doc: dict, hist, rules_for, now: datetime) -> list[dict]:
 
 
 def rules_for_preset(preset: str, base: ORBRules) -> ORBRules:
+    """ORB presets change the rule; the "lab" preset only needs the exits (flat by 15:15, slippage)."""
     from dataclasses import replace
-    return replace(base, **PRESETS[preset])
+    return replace(base, **PRESETS[preset]) if preset in PRESETS else replace(base, flat_by=time(15, 15))
+
+
+def sessions_for_day(hist, day: date, now: datetime) -> list:
+    """One setups.Session per stock for `day`, built only from bars complete by `now` and the daily
+    bars before `day`, so a live mark cannot see the future."""
+    from . import setups as SU
+    idx = [b for b in hist.index_days.get(day, []) if b.complete and b.local_timestamp() + BAR <= now]
+    before = [d for d in sorted(hist.index_days) if d < day]
+    idx_prev = None
+    if before:
+        prev_bars = sorted(hist.index_days[before[-1]], key=lambda b: b.local_timestamp())
+        idx_prev = prev_bars[-1].close if prev_bars else None
+    out = []
+    for sym, by_day in hist.days.items():
+        bars = [b for b in by_day.get(day, []) if b.complete and b.local_timestamp() + BAR <= now]
+        daily = [x for x in hist.daily_ohlc.get(sym, []) if x[0] < day][-60:]
+        s = SU.build_session(sym, day, bars, daily, idx, idx_prev)
+        if s:
+            out.append(s)
+    return out
+
+
+def mark_day_spec(doc: dict, hist, day: date, spec: dict, preset: str, mode: str, now: datetime,
+                  max_per_day: int, feed: str = "yahoo", promoted: bool = False) -> list[dict]:
+    """Like mark_day, for any setup family in india/setups.py (the strategy lab's pick)."""
+    from . import setups as SU
+    known = {m["id"] for m in doc["marks"]}
+    found = []
+    for s in sessions_for_day(hist, day, now):
+        e = SU.entry_for(spec, s)
+        if e:
+            found.append((s, e))
+    found.sort(key=lambda f: (f[0].t[f[1]["i"]], -f[1]["strength"], f[0].symbol))
+    added = []
+    for rank, (s, e) in enumerate(found, 1):
+        mid = "%s:%s:%s" % (preset, day.isoformat(), s.symbol)
+        if mid in known:
+            continue
+        close_min = s.t[e["i"]] + 5
+        rng = [i for i, m in enumerate(s.t) if m < 9 * 60 + 30] or [0]
+        m = {
+            "id": mid, "preset": preset, "mode": mode, "day": day.isoformat(), "symbol": s.symbol,
+            "sector": SECTOR_OF.get(s.symbol, "Other"), "side": e["side"],
+            "action": "BUY" if e["side"] == "LONG" else "SELL SHORT",
+            "signal_bar_close": "%02d:%02d" % divmod(close_min, 60),
+            "marked_at": now.strftime("%Y-%m-%d %H:%M") if mode == "live" else None,
+            "entry": round(e["entry"], 2), "stop": round(e["stop"], 2), "target": round(e["target"], 2),
+            "qty": e["qty"], "range_high": max(s.h[i] for i in rng), "range_low": min(s.l[i] for i in rng),
+            "rank": rank, "within_limit": rank <= max_per_day, "status": "open", "feed": feed,
+            "family": spec["family"], "rule": SU.describe(spec), "promoted": promoted,
+        }
+        doc["marks"].append(m)
+        added.append(m)
+    return added
 
 
 def scoreboard(marks: list[dict]) -> dict:

@@ -141,8 +141,171 @@ DESCRIBE = {
 }
 
 
+# ---------------------------------------------------------------- more families people trade
+# Series helpers: computed once per symbol over the whole history, each value using only the
+# bars up to its own index (causal), cached in the per-symbol state.
+
+def _ema(xs, n):
+    out, k, e = [], 2 / (n + 1), None
+    for x in xs:
+        e = x if e is None else e + k * (x - e)
+        out.append(e)
+    return out
+
+
+def _atr(b, n):
+    out, a = [], None
+    for i, x in enumerate(b):
+        tr = x.high - x.low if i == 0 else max(x.high - x.low, abs(x.high - b[i - 1].close), abs(x.low - b[i - 1].close))
+        a = tr if a is None else (a * (n - 1) + tr) / n
+        out.append(a)
+    return out
+
+
+def _supertrend(b, n, mult):
+    atr = _atr(b, n)
+    up_line = dn_line = None
+    trend, out = 1, []
+    for i, x in enumerate(b):
+        mid = (x.high + x.low) / 2
+        ub, lb = mid + mult * atr[i], mid - mult * atr[i]
+        if i:
+            up_line = ub if (ub < up_line or b[i - 1].close > up_line) else up_line
+            dn_line = lb if (lb > dn_line or b[i - 1].close < dn_line) else dn_line
+            if trend == 1 and x.close < dn_line:
+                trend = -1
+            elif trend == -1 and x.close > up_line:
+                trend = 1
+        else:
+            up_line, dn_line = ub, lb
+        out.append(trend)
+    return out
+
+
+def _cached(st, name, fn):
+    if name not in st:
+        st[name] = fn()
+    return st[name]
+
+
+def r_supertrend(st, b, i, p):
+    tr = _cached(st, "_st%d_%s" % (p["n"], p["mult"]), lambda: _supertrend(b, p["n"], p["mult"]))
+    if i < p["n"] * 3:
+        return None
+    if not st["in"] and tr[i] == 1 and tr[i - 1] == -1:
+        return "buy"
+    if st["in"] and tr[i] == -1:
+        return "sell"
+    return None
+
+
+def r_macd(st, b, i, p):
+    c = st["c"]
+    m = _cached(st, "_macd", lambda: [a - z for a, z in zip(_ema(c, 12), _ema(c, 26))])
+    sig = _cached(st, "_macds", lambda: _ema(m, 9))
+    if i < 60:
+        return None
+    if p.get("trend") and sma(c, 200, i) is None:
+        return None
+    up = m[i] > sig[i] and m[i - 1] <= sig[i - 1]
+    dn = m[i] < sig[i] and m[i - 1] >= sig[i - 1]
+    if not st["in"] and up and (not p.get("trend") or c[i] > sma(c, 200, i)):
+        return "buy"
+    if st["in"] and dn:
+        return "sell"
+    return None
+
+
+def r_boll(st, b, i, p):
+    """In an uptrend, buy a close below the lower Bollinger band; sell back at the middle band."""
+    c = st["c"]
+    if i < 200:
+        return None
+    mid = sma(c, 20, i)
+    sd = (sum((x - mid) ** 2 for x in c[i - 19:i + 1]) / 20) ** 0.5
+    if not st["in"] and c[i] > sma(c, 200, i) and c[i] < mid - p["k"] * sd:
+        st["since"] = i
+        return "buy"
+    if st["in"] and (c[i] > mid or i - st.get("since", i) >= p["max_days"]):
+        return "sell"
+    return None
+
+
+def r_high52(st, b, i, p):
+    """Momentum: buy a close within 2% of the 52-week high while 50 > 200; sell below the exit average."""
+    c = st["c"]
+    if i < 252:
+        return None
+    f, s = sma(c, 50, i), sma(c, 200, i)
+    if not st["in"] and f > s and c[i] >= 0.98 * max(c[i - 251:i + 1]):
+        return "buy"
+    if st["in"] and c[i] < sma(c, p["exit"], i):
+        return "sell"
+    return None
+
+
+def r_nr7(st, b, i, p):
+    """Volatility contraction: after the narrowest range of 7 days, buy a close above that day's
+    high in an uptrend; sell on a close below the 10-day low."""
+    c = st["c"]
+    if i < 200:
+        return None
+    if not st["in"]:
+        j = i - 1
+        rng = [x.high - x.low for x in b[j - 6:j + 1]]
+        if rng[-1] <= min(rng) and c[i] > b[j].high and c[i] > sma(c, 200, i) * (1 if p.get("trend") else 0):
+            return "buy"
+        return None
+    if c[i] < min(x.low for x in b[i - 10:i]):
+        return "sell"
+    return None
+
+
+def r_minervini(st, b, i, p):
+    """Trend template (Mark Minervini): close above the 150- and 200-day averages, 150 above 200,
+    200 rising for a month, 50 above both, at least 30% above the 52-week low and within 25% of
+    the high. Own it while that holds; sell on a close below the 50-day average."""
+    c = st["c"]
+    if i < 272:
+        return None
+    s50, s150, s200, s200_ago = sma(c, 50, i), sma(c, 150, i), sma(c, 200, i), sma(c, 200, i - 20)
+    lo, hi = min(c[i - 251:i + 1]), max(c[i - 251:i + 1])
+    ok = (c[i] > s150 > s200 and s200 > s200_ago and s50 > s150 and c[i] > s50
+          and c[i] >= 1.3 * lo and c[i] >= 0.75 * hi)
+    if not st["in"] and ok:
+        return "buy"
+    if st["in"] and c[i] < s50:
+        return "sell"
+    return None
+
+
+RULES.update({
+    "supertrend": (r_supertrend, [{"n": 10, "mult": 3.0}, {"n": 10, "mult": 2.0}]),
+    "macd": (r_macd, [{"trend": 0}, {"trend": 1}]),
+    "boll": (r_boll, [{"k": 2.0, "max_days": 10}, {"k": 2.5, "max_days": 10}]),
+    "high52": (r_high52, [{"exit": 50}, {"exit": 20}]),
+    "nr7": (r_nr7, [{"trend": 1}]),
+    "minervini": (r_minervini, [{}]),
+})
+DESCRIBE.update({
+    "supertrend": "Supertrend({n}, {mult}): buy when it flips up, sell when it flips down",
+    "macd": "MACD(12,26,9): buy on a cross above its signal line{trend}, sell on a cross below",
+    "boll": "in an uptrend, buy a close below the lower Bollinger band ({k} SD); sell at the middle band or after {max_days} days",
+    "high52": "momentum: buy within 2% of the 52-week high while 50 > 200; sell on a close below the {exit}-day average",
+    "nr7": "after the narrowest day of 7, buy a close above its high (uptrend only); sell on a close below the 10-day low",
+    "minervini": "Minervini trend template: own it while price > 50 > 150 > rising 200-day, 30% off the low, near the high",
+})
+
+
 def describe(name, p):
     p = dict(p)
+    if name == "macd":
+        p["trend"] = " above the 200-day average" if p.get("trend") else ""
+    if name == "rotation":
+        p.setdefault("score", "ret")
+        return ("every {every} sessions, hold the {k} strongest by " +
+                ("{lb}-day return" if p["score"] == "ret" else "risk-adjusted 6- and 12-month momentum (like NSE's momentum indices)") +
+                " (only those above their 200-day average and up over the period)").format(**p)
     if name == "trend":
         p["band"] = " (2% band to avoid whipsaws)" if p.get("band") else ""
     return DESCRIBE[name].format(**p)
@@ -281,7 +444,18 @@ def run_rotation(hist: dict, d0: date, d1: date, capital: float, params: dict) -
                     continue
                 c = [x.close for x in b]
                 if c[i] > sma(c, 200, i):
-                    scores.append((c[i] / c[i - lb] - 1, s))
+                    if params.get("score", "ret") == "riskadj":
+                        if i < 252:
+                            continue
+                        rets = [c[j] / c[j - 1] - 1 for j in range(i - 251, i + 1)]
+                        m = sum(rets) / len(rets)
+                        vol = (sum((r - m) ** 2 for r in rets) / len(rets)) ** 0.5 * 252 ** 0.5 or 1
+                        r6, r12 = c[i] / c[i - 126] - 1, c[i] / c[i - 252] - 1
+                        if r6 <= 0 and r12 <= 0:
+                            continue
+                        scores.append(((r6 / vol + r12 / vol) / 2, s))
+                    else:
+                        scores.append((c[i] / c[i - lb] - 1, s))
             scores.sort(reverse=True)
             pending = [s for r, s in scores[:k] if r > 0]
         value = cash
@@ -301,7 +475,8 @@ def run_rotation(hist: dict, d0: date, d1: date, capital: float, params: dict) -
                   trades, wins, costs, 100 * exposure / max(1, len(curve)), marks, pcts)
 
 
-ROTATION_GRID = [{"k": k, "lb": lb, "every": e} for k in (3, 5) for lb in (63, 126) for e in (21,)]
+ROTATION_GRID = ([{"k": k, "lb": lb, "every": e} for k in (3, 5) for lb in (63, 126) for e in (21,)]
+                 + [{"k": k, "lb": 252, "every": 21, "score": "riskadj"} for k in (5, 10)])
 
 
 def evaluate(name, hist, d0, d1, capital, params):
@@ -333,7 +508,9 @@ def walk_forward(hist: dict, train: tuple, test: tuple, capital: float = 100_000
 
 CANDIDATES = [("hold", {}), ("cross", {"f": 50, "s": 200}), ("trend", {"n": 200, "band": 0.02}),
               ("breakout", {"entry": 55, "exit": 20}), ("breakout_up", {"entry": 55, "exit": 20}),
-              ("trail", {"pct": 20}), ("rotation", {"k": 5, "lb": 126, "every": 21}), ("dip", {"th": 5})]
+              ("trail", {"pct": 20}), ("rotation", {"k": 5, "lb": 126, "every": 21}), ("dip", {"th": 5}),
+              # the best setting of each family added in the strategy upgrade (Dec 2026)
+              ("supertrend", {"n": 10, "mult": 3.0}), ("high52", {"exit": 50}), ("minervini", {})]
 
 
 def yearly(hist: dict, years: list, capital: float = 100_000.0, candidates=CANDIDATES) -> list[dict]:

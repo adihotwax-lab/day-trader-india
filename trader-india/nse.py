@@ -372,7 +372,17 @@ def cmd_journal(args, feed):
     rules = J.rules_for_preset(args.preset, base)
     path = args.journal or J.JOURNAL_PATH
     doc = J.load(path)
-    doc.setdefault("rules", {})[args.preset] = {k: str(v) for k, v in vars(rules).items()}
+    champ = None
+    if args.preset == "lab":
+        from india.intraday_lab import load_champion
+        champ = load_champion()
+        if champ is None:
+            raise ValueError("the lab preset needs a strategy lab run first: nse.py strategies")
+        from india.setups import to_json
+        doc.setdefault("rules", {})["lab"] = {"spec": to_json(champ["spec"]), "rule": champ["rule"],
+                                              "promoted": champ["promoted"], "lab_run": champ["generated"]}
+    else:
+        doc.setdefault("rules", {})[args.preset] = {k: str(v) for k, v in vars(rules).items()}
     symbols = load_symbols(args.symbols, args.universe_file)
     days_needed = 5
     if action == "replay":
@@ -390,7 +400,13 @@ def cmd_journal(args, feed):
         if today not in hist.sessions:
             print("No NSE session today (%s): nothing to mark." % today)
             return 1
-        added = J.mark_day(doc, hist, today, rules, args.preset, "live", now, cfg.max_trades_per_day, feed.name)
+        if champ:
+            added = J.mark_day_spec(doc, hist, today, champ["spec"], "lab", "live", now, cfg.max_trades_per_day,
+                                    feed.name, champ["promoted"])
+            lines.append("Lab pick (%s): %s" % ("PROMOTED" if champ["promoted"] else "challenger, not promoted",
+                                                 champ["rule"]))
+        else:
+            added = J.mark_day(doc, hist, today, rules, args.preset, "live", now, cfg.max_trades_per_day, feed.name)
         lines.append("Marked %d new setups at %s IST:" % (len(added), now.strftime("%H:%M")))
         for m in added:
             lines.append("  %-11s %-10s at %s  entry %s  stop %s  target %s  %d sh%s" % (
@@ -402,7 +418,11 @@ def cmd_journal(args, feed):
             close = datetime.combine(d, time(15, 30), tzinfo=IST)
             if close > now:
                 continue
-            added = J.mark_day(doc, hist, d, rules, args.preset, "replay", close, cfg.max_trades_per_day, feed.name)
+            if champ:
+                added = J.mark_day_spec(doc, hist, d, champ["spec"], "lab", "replay", close, cfg.max_trades_per_day,
+                                        feed.name, champ["promoted"])
+            else:
+                added = J.mark_day(doc, hist, d, rules, args.preset, "replay", close, cfg.max_trades_per_day, feed.name)
             lines.append("Replayed %s: %d marks" % (d, len(added)))
     if action in ("resolve", "replay", "report"):
         settled = J.resolve(doc, hist, rules_of, now)
@@ -418,10 +438,12 @@ def cmd_journal(args, feed):
     if os.path.exists(RESEARCH_PATH):
         with open(RESEARCH_PATH, encoding="utf-8") as fh:
             research = json.load(fh)
-    page = build(doc, hist, now, research, args.preset, feed.name)
-    report_path = args.report or os.path.join("journal", "india-report.html")
-    with open(report_path, "w", encoding="utf-8") as fh:
-        fh.write(page)
+    report_path = None
+    if args.preset != "lab":          # the HTML report is written for the ORB presets
+        page = build(doc, hist, now, research, args.preset, feed.name)
+        report_path = args.report or os.path.join("journal", "india-report.html")
+        with open(report_path, "w", encoding="utf-8") as fh:
+            fh.write(page)
     if args.json:
         print(json.dumps({"scoreboard": board, "report": report_path, "failed": failed}, indent=2))
     else:
@@ -431,7 +453,60 @@ def cmd_journal(args, feed):
                 print("  %-22s %3d trades over %d days, win %.1f%%, %d targets / %d stops / %d flat, net INR %+.0f, %+.3fR avg"
                       % (k, v["trades"], v["days"], v["win_rate"], v["targets"], v["stops"], v["flats"],
                          v["net_inr"], v["avg_r_net"]))
-        print("Journal %s, report %s" % (path, report_path))
+        print("Journal %s%s" % (path, ", report %s" % report_path if report_path else ""))
+    return 0
+
+
+# ------------------------------------------------------------------ intraday strategy lab
+
+def cmd_strategies(args, feed):
+    """Run every intraday setup family on NIFTY 50 history, walk-forward, pick the champion."""
+    from india import intraday_lab as IL
+    from india.research import INDEX
+    symbols = load_symbols(args.symbols, args.universe_file)
+    days = args.days
+    if feed.name == "yahoo" and days > 60:
+        days = 60
+    intraday, failed = fetch_all(feed, symbols + [INDEX], "5m", days)
+    if feed.name != "yahoo" and len(intraday) < len(symbols) // 2 and days > 60:
+        # an older backend serves 60 days only: fall back rather than fail
+        days = 60
+        intraday, failed = fetch_all(feed, symbols + [INDEX], "5m", days)
+    daily, failed_d = fetch_all(feed, symbols + [INDEX], "1d", days + 120)
+    failed.update(failed_d)
+    idx_i, idx_d = intraday.pop(INDEX, []), daily.pop(INDEX, [])
+    now = datetime.now(IST)
+    blocks = args.blocks or (4 if days > 120 else 3)
+    doc = IL.run_lab(intraday, daily, idx_i, idx_d, blocks, workers=4, feed=feed.name,
+                     generated=now.isoformat(timespec="minutes"))
+    doc["failed"] = failed
+    doc["days_requested"] = days
+    if not args.no_write:
+        IL.save_lab(doc)
+    if args.json:
+        print(json.dumps(doc, indent=1, default=str))
+        return 0
+    ch = doc["champion"]
+    print("Intraday strategy lab: %d variants of %d setup families, %d stocks, %d sessions (%s to %s), %s feed" % (
+        doc["variants"], len(ch["best_by_family"]), doc["symbols"], doc["days"], doc["from"], doc["to"], feed.name))
+    print("Walk-forward (pick the best on earlier blocks, score it on the next one it never saw):")
+    for f in doc["folds"]:
+        te = f["test_stats"]
+        print("  test %s..%s: picked %s -> %d trades, INR %+.0f, %+.3fR" % (
+            f["test"][0], f["test"][1], f["rule"], te["trades"], te["net"], te["avg_r"] or 0))
+    o = doc["oos"]
+    print("  joined unseen record: %d trades, INR %+.0f, %+.3fR a trade (gross %+.3fR), costs INR %.0f" % (
+        o["trades"], o["net"], o["avg_r"] or 0, o.get("avg_r_gross") or 0, o.get("costs") or 0))
+    print("Champion: %s" % ch["rule"])
+    print("  %s: %s" % ("PROMOTED to the lab paper marks" if ch["promoted"] else "NOT promoted (paper challenger only)",
+                         ch["reason"]))
+    print("Best of each family on all sessions (in-sample, for learning, not for belief):")
+    for r in ch["best_by_family"]:
+        a = r["all"]
+        print("  %-14s %+.3fR %4d trades INR %+7.0f  up in %d/%d blocks  %s" % (
+            r["family"], a["avg_r"] or 0, a["trades"], a["net"], r["blocks_positive"], r["blocks"], r["rule"]))
+    if not args.no_write:
+        print("Saved %s" % IL.LAB_PATH)
     return 0
 
 
@@ -684,12 +759,15 @@ def cmd_news(args, feed):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["daily", "orb", "backtest", "research", "journal", "news", "kite-status", "portfolio"])
+    p.add_argument("command", choices=["daily", "orb", "backtest", "research", "journal", "news", "kite-status", "portfolio",
+                                       "strategies"])
     p.add_argument("action", nargs="?", help="journal: mark | resolve | replay | report; portfolio: check | replay | lab")
     p.add_argument("--holdings", help="portfolio: holdings file (default portfolio/holdings.json)")
     p.add_argument("--virtual-capital", type=float, default=100_000.0, help="portfolio: virtual book size in INR")
     p.add_argument("--final", action="store_true", help="portfolio check: end-of-day run (time exits apply)")
-    p.add_argument("--preset", default="aplus", choices=["aplus", "plain"], help="journal rule")
+    p.add_argument("--preset", default="aplus", choices=["aplus", "plain", "lab"],
+                   help="journal rule; lab = the intraday strategy lab's current pick (nse.py strategies)")
+    p.add_argument("--blocks", type=int, help="strategies: walk-forward blocks (default 3 for 60 days, 4 longer)")
     p.add_argument("--sessions", type=int, default=5, help="journal replay: how many past sessions")
     p.add_argument("--journal", help="journal file (default journal/india-paper-journal.json)")
     p.add_argument("--report", help="report file (default journal/india-report.html; portfolio lab: portfolio/holdings-report.html)")
@@ -713,7 +791,7 @@ def main(argv=None):
     args = p.parse_args(argv)
     try:
         feed = get_feed(args.feed) if args.command not in ("news", "kite-status") else None
-        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "research": cmd_research, "journal": cmd_journal, "news": cmd_news, "kite-status": cmd_kite_status, "portfolio": cmd_portfolio}[args.command](args, feed)
+        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "research": cmd_research, "journal": cmd_journal, "news": cmd_news, "kite-status": cmd_kite_status, "portfolio": cmd_portfolio, "strategies": cmd_strategies}[args.command](args, feed)
     except (FeedError, ValueError) as e:
         print("Could not run: %s" % e, file=sys.stderr)
         return 1

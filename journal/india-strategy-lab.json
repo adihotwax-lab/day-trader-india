@@ -1,0 +1,736 @@
+{
+ "generated": "2026-12-18T08:54+05:30",
+ "feed": "kite-remote",
+ "symbols": 50,
+ "sessions": 2100,
+ "days": 42,
+ "from": "2026-10-19",
+ "to": "2026-12-17",
+ "variants": 212,
+ "blocks": [
+  [
+   "2026-10-19",
+   "2026-11-06",
+   14
+  ],
+  [
+   "2026-11-08",
+   "2026-11-27",
+   14
+  ],
+  [
+   "2026-11-30",
+   "2026-12-17",
+   14
+  ]
+ ],
+ "folds": [
+  {
+   "train": [
+    "2026-10-19",
+    "2026-11-06"
+   ],
+   "test": [
+    "2026-11-08",
+    "2026-11-27"
+   ],
+   "picked": {
+    "family": "gap_fade",
+    "gap": 0.015,
+    "target": "fill",
+    "last_entry": "11:00"
+   },
+   "rule": "fade a 1.50%+ opening gap once it starts filling, by 11:00, target yesterday's close",
+   "train_stats": {
+    "trades": 38,
+    "days": 12,
+    "net": 5941.84,
+    "avg_r": 0.328,
+    "avg_r_gross": 0.416,
+    "win_pct": 71.1,
+    "costs": 1607.5,
+    "profit_factor": 2.5,
+    "max_dd": 1636.0
+   },
+   "test_stats": {
+    "trades": 24,
+    "days": 9,
+    "net": -1340.3,
+    "avg_r": -0.11,
+    "avg_r_gross": -0.021,
+    "win_pct": 54.2,
+    "costs": 1030.49,
+    "profit_factor": 0.74,
+    "max_dd": 2846.04
+   }
+  },
+  {
+   "train": [
+    "2026-10-19",
+    "2026-11-27"
+   ],
+   "test": [
+    "2026-11-30",
+    "2026-12-17"
+   ],
+   "picked": {
+    "family": "gap_fade",
+    "gap": 0.015,
+    "target": "none",
+    "last_entry": "11:00"
+   },
+   "rule": "fade a 1.50%+ opening gap once it starts filling, by 11:00, target none (15:15)",
+   "train_stats": {
+    "trades": 65,
+    "days": 22,
+    "net": 7770.96,
+    "avg_r": 0.251,
+    "avg_r_gross": 0.335,
+    "win_pct": 56.9,
+    "costs": 2632.4,
+    "profit_factor": 1.77,
+    "max_dd": 2745.48
+   },
+   "test_stats": {
+    "trades": 11,
+    "days": 8,
+    "net": -2031.91,
+    "avg_r": -0.402,
+    "avg_r_gross": -0.335,
+    "win_pct": 9.1,
+    "costs": 341.26,
+    "profit_factor": 0.0,
+    "max_dd": 2031.91
+   }
+  }
+ ],
+ "oos": {
+  "trades": 35,
+  "days": 17,
+  "net": -3372.21,
+  "avg_r": -0.201,
+  "avg_r_gross": -0.12,
+  "win_pct": 40.0,
+  "costs": 1371.75,
+  "profit_factor": 0.53,
+  "max_dd": 4411.03
+ },
+ "champion": {
+  "promoted": false,
+  "spec": {
+   "family": "gap_fade",
+   "gap": 0.015,
+   "target": "none",
+   "last_entry": "11:00"
+  },
+  "rule": "fade a 1.50%+ opening gap once it starts filling, by 11:00, target none (15:15)",
+  "record": {
+   "trades": 76,
+   "days": 30,
+   "net": 5739.05,
+   "avg_r": 0.156,
+   "avg_r_gross": 0.238,
+   "win_pct": 50.0,
+   "costs": 2973.66,
+   "profit_factor": 1.48,
+   "max_dd": 4091.22
+  },
+  "blocks": [
+   {
+    "trades": 40,
+    "days": 13,
+    "net": 5835.6,
+    "avg_r": 0.308,
+    "avg_r_gross": 0.391,
+    "win_pct": 62.5,
+    "costs": 1593.86,
+    "profit_factor": 2.24,
+    "max_dd": 1843.74
+   },
+   {
+    "trades": 25,
+    "days": 9,
+    "net": 1935.36,
+    "avg_r": 0.16,
+    "avg_r_gross": 0.245,
+    "win_pct": 48.0,
+    "costs": 1038.54,
+    "profit_factor": 1.36,
+    "max_dd": 2745.48
+   },
+   {
+    "trades": 11,
+    "days": 8,
+    "net": -2031.91,
+    "avg_r": -0.402,
+    "avg_r_gross": -0.335,
+    "win_pct": 9.1,
+    "costs": 341.26,
+    "profit_factor": 0.0,
+    "max_dd": 2031.91
+   }
+  ],
+  "reason": "the pick-the-best process made INR -3372 (-0.201R a trade) on 35 unseen trades, and the latest unseen block was INR -2032",
+  "best_by_family": [
+   {
+    "family": "gap_fade",
+    "rule": "fade a 1.50%+ opening gap once it starts filling, by 11:00, target none (15:15)",
+    "spec": {
+     "family": "gap_fade",
+     "gap": 0.015,
+     "target": "none",
+     "last_entry": "11:00"
+    },
+    "all": {
+     "trades": 76,
+     "days": 30,
+     "net": 5739.05,
+     "avg_r": 0.156,
+     "avg_r_gross": 0.238,
+     "win_pct": 50.0,
+     "costs": 2973.66,
+     "profit_factor": 1.48,
+     "max_dd": 4091.22
+    },
+    "blocks_positive": 2,
+    "blocks": 3
+   },
+   {
+    "family": "orb",
+    "rule": "15-minute opening-range breakout, with the 20-day trend, by 10:00, stop middle side, target 2.0R",
+    "spec": {
+     "family": "orb",
+     "or_min": 15,
+     "stop": "mid",
+     "target_r": 2.0,
+     "last_entry": "10:00",
+     "filter": "trend"
+    },
+    "all": {
+     "trades": 202,
+     "days": 41,
+     "net": 2503.6,
+     "avg_r": 0.036,
+     "avg_r_gross": 0.168,
+     "win_pct": 48.0,
+     "costs": 12575.14,
+     "profit_factor": 1.05,
+     "max_dd": 7453.39
+    },
+    "blocks_positive": 2,
+    "blocks": 3
+   },
+   {
+    "family": "opening_drive",
+    "rule": "first 5-minute candle 0.15+ daily ATR wide, closing near its end: go with it, target 2.0R",
+    "spec": {
+     "family": "opening_drive",
+     "min_range_atr": 0.15,
+     "target_r": 2.0,
+     "filter": ""
+    },
+    "all": {
+     "trades": 205,
+     "days": 41,
+     "net": -5788.08,
+     "avg_r": -0.052,
+     "avg_r_gross": 0.017,
+     "win_pct": 44.4,
+     "costs": 6764.24,
+     "profit_factor": 0.85,
+     "max_dd": 7089.58
+    },
+    "blocks_positive": 1,
+    "blocks": 3
+   },
+   {
+    "family": "late_momentum",
+    "rule": "up (down) 2.0%+ from yesterday's close at 14:30: ride it to 15:15, NIFTY agrees, stop 0.6 daily ATR",
+    "spec": {
+     "family": "late_momentum",
+     "at": "14:30",
+     "move": 0.02,
+     "filter": "index",
+     "atr_stop": 0.6
+    },
+    "all": {
+     "trades": 166,
+     "days": 39,
+     "net": -5719.04,
+     "avg_r": -0.072,
+     "avg_r_gross": -0.002,
+     "win_pct": 37.3,
+     "costs": 5581.24,
+     "profit_factor": 0.52,
+     "max_dd": 5735.91
+    },
+    "blocks_positive": 1,
+    "blocks": 3
+   },
+   {
+    "family": "vwap_pullback",
+    "rule": "trend day: held one side of VWAP for 6 bars, dips to it and bounces, NIFTY on the same side of its open, by 13:30, no target, out at 15:15",
+    "spec": {
+     "family": "vwap_pullback",
+     "hold_bars": 6,
+     "target_r": 0,
+     "last_entry": "13:30",
+     "filter": "index"
+    },
+    "all": {
+     "trades": 205,
+     "days": 41,
+     "net": -7920.07,
+     "avg_r": -0.093,
+     "avg_r_gross": 0.158,
+     "win_pct": 28.8,
+     "costs": 16692.28,
+     "profit_factor": 0.87,
+     "max_dd": 16476.77
+    },
+    "blocks_positive": 1,
+    "blocks": 3
+   },
+   {
+    "family": "pdhl",
+    "rule": "break of yesterday's high or low, by 11:00, stop 0.6 daily ATR, no target, out at 15:15",
+    "spec": {
+     "family": "pdhl",
+     "last_entry": "11:00",
+     "atr_stop": 0.6,
+     "target_r": 0,
+     "filter": ""
+    },
+    "all": {
+     "trades": 205,
+     "days": 41,
+     "net": -10477.83,
+     "avg_r": -0.104,
+     "avg_r_gross": -0.033,
+     "win_pct": 42.0,
+     "costs": 7056.47,
+     "profit_factor": 0.73,
+     "max_dd": 10697.42
+    },
+    "blocks_positive": 1,
+    "blocks": 3
+   },
+   {
+    "family": "gap_go",
+    "rule": "0.75%+ gap: 15-minute range breakout in the gap's direction, by 10:30, target 2.0R",
+    "spec": {
+     "family": "gap_go",
+     "gap": 0.0075,
+     "target_r": 2.0,
+     "last_entry": "10:30"
+    },
+    "all": {
+     "trades": 103,
+     "days": 33,
+     "net": -5604.4,
+     "avg_r": -0.113,
+     "avg_r_gross": -0.039,
+     "win_pct": 45.6,
+     "costs": 3694.69,
+     "profit_factor": 0.69,
+     "max_dd": 7879.6
+    },
+    "blocks_positive": 1,
+    "blocks": 3
+   },
+   {
+    "family": "vwap_revert",
+    "rule": "fade a 2.0-SD stretch from VWAP back to VWAP, not against a trending NIFTY, 10:00-14:00, stop 2.0 SD further",
+    "spec": {
+     "family": "vwap_revert",
+     "k": 2.0,
+     "stop_sd": 2.0,
+     "last_entry": "14:00",
+     "filter": "counter_index"
+    },
+    "all": {
+     "trades": 198,
+     "days": 41,
+     "net": -10235.56,
+     "avg_r": -0.133,
+     "avg_r_gross": 0.056,
+     "win_pct": 52.0,
+     "costs": 15619.26,
+     "profit_factor": 0.78,
+     "max_dd": 11613.05
+    },
+    "blocks_positive": 0,
+    "blocks": 3
+   }
+  ]
+ },
+ "top": [
+  {
+   "rule": "fade a 1.50%+ opening gap once it starts filling, by 11:00, target none (15:15)",
+   "spec": {
+    "family": "gap_fade",
+    "gap": 0.015,
+    "target": "none",
+    "last_entry": "11:00"
+   },
+   "family": "gap_fade",
+   "all": {
+    "trades": 76,
+    "days": 30,
+    "net": 5739.05,
+    "avg_r": 0.156,
+    "avg_r_gross": 0.238,
+    "win_pct": 50.0,
+    "costs": 2973.66,
+    "profit_factor": 1.48,
+    "max_dd": 4091.22
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "fade a 1.50%+ opening gap once it starts filling, by 11:00, target yesterday's close",
+   "spec": {
+    "family": "gap_fade",
+    "gap": 0.015,
+    "target": "fill",
+    "last_entry": "11:00"
+   },
+   "family": "gap_fade",
+   "all": {
+    "trades": 72,
+    "days": 28,
+    "net": 3043.55,
+    "avg_r": 0.09,
+    "avg_r_gross": 0.175,
+    "win_pct": 61.1,
+    "costs": 2962.2,
+    "profit_factor": 1.28,
+    "max_dd": 3937.11
+   },
+   "blocks_positive": 1
+  },
+  {
+   "rule": "15-minute opening-range breakout, with the 20-day trend, by 10:00, stop middle side, target 2.0R",
+   "spec": {
+    "family": "orb",
+    "or_min": 15,
+    "stop": "mid",
+    "target_r": 2.0,
+    "last_entry": "10:00",
+    "filter": "trend"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 202,
+    "days": 41,
+    "net": 2503.6,
+    "avg_r": 0.036,
+    "avg_r_gross": 0.168,
+    "win_pct": 48.0,
+    "costs": 12575.14,
+    "profit_factor": 1.05,
+    "max_dd": 7453.39
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "15-minute opening-range breakout, with the 20-day trend, by 10:00, stop middle side, no target, out at 15:15",
+   "spec": {
+    "family": "orb",
+    "or_min": 15,
+    "stop": "mid",
+    "target_r": 0,
+    "last_entry": "10:00",
+    "filter": "trend"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 202,
+    "days": 41,
+    "net": 2118.78,
+    "avg_r": 0.022,
+    "avg_r_gross": 0.154,
+    "win_pct": 45.0,
+    "costs": 12574.59,
+    "profit_factor": 1.04,
+    "max_dd": 7071.48
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "15-minute opening-range breakout, with the 20-day trend, by 11:30, stop middle side, target 2.0R",
+   "spec": {
+    "family": "orb",
+    "or_min": 15,
+    "stop": "mid",
+    "target_r": 2.0,
+    "last_entry": "11:30",
+    "filter": "trend"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 205,
+    "days": 41,
+    "net": 765.59,
+    "avg_r": 0.018,
+    "avg_r_gross": 0.15,
+    "win_pct": 47.3,
+    "costs": 12786.32,
+    "profit_factor": 1.01,
+    "max_dd": 8607.31
+   },
+   "blocks_positive": 1
+  },
+  {
+   "rule": "30-minute opening-range breakout, NIFTY on the same side of its open, by 10:00, stop far side, no target, out at 15:15",
+   "spec": {
+    "family": "orb",
+    "or_min": 30,
+    "stop": "far",
+    "target_r": 0,
+    "last_entry": "10:00",
+    "filter": "index"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 173,
+    "days": 40,
+    "net": 1340.85,
+    "avg_r": 0.014,
+    "avg_r_gross": 0.08,
+    "win_pct": 52.0,
+    "costs": 5537.76,
+    "profit_factor": 1.06,
+    "max_dd": 4511.34
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "30-minute opening-range breakout, NIFTY agrees and on the right side of VWAP, by 10:00, stop far side, no target, out at 15:15",
+   "spec": {
+    "family": "orb",
+    "or_min": 30,
+    "stop": "far",
+    "target_r": 0,
+    "last_entry": "10:00",
+    "filter": "index+vwap"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 173,
+    "days": 40,
+    "net": 1340.85,
+    "avg_r": 0.014,
+    "avg_r_gross": 0.08,
+    "win_pct": 52.0,
+    "costs": 5537.76,
+    "profit_factor": 1.06,
+    "max_dd": 4511.34
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "fade a 0.75%+ opening gap once it starts filling, by 11:00, target none (15:15)",
+   "spec": {
+    "family": "gap_fade",
+    "gap": 0.0075,
+    "target": "none",
+    "last_entry": "11:00"
+   },
+   "family": "gap_fade",
+   "all": {
+    "trades": 189,
+    "days": 41,
+    "net": 851.06,
+    "avg_r": 0.014,
+    "avg_r_gross": 0.107,
+    "win_pct": 42.9,
+    "costs": 8538.37,
+    "profit_factor": 1.02,
+    "max_dd": 6983.32
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "30-minute opening-range breakout, NIFTY on the same side of its open, by 10:00, stop far side, target 2.0R",
+   "spec": {
+    "family": "orb",
+    "or_min": 30,
+    "stop": "far",
+    "target_r": 2.0,
+    "last_entry": "10:00",
+    "filter": "index"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 173,
+    "days": 40,
+    "net": 1280.77,
+    "avg_r": 0.013,
+    "avg_r_gross": 0.08,
+    "win_pct": 52.0,
+    "costs": 5538.1,
+    "profit_factor": 1.06,
+    "max_dd": 4054.46
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "30-minute opening-range breakout, NIFTY agrees and on the right side of VWAP, by 10:00, stop far side, target 2.0R",
+   "spec": {
+    "family": "orb",
+    "or_min": 30,
+    "stop": "far",
+    "target_r": 2.0,
+    "last_entry": "10:00",
+    "filter": "index+vwap"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 173,
+    "days": 40,
+    "net": 1280.77,
+    "avg_r": 0.013,
+    "avg_r_gross": 0.08,
+    "win_pct": 52.0,
+    "costs": 5538.1,
+    "profit_factor": 1.06,
+    "max_dd": 4054.46
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "15-minute opening-range breakout, with the 20-day trend, by 11:30, stop middle side, no target, out at 15:15",
+   "spec": {
+    "family": "orb",
+    "or_min": 15,
+    "stop": "mid",
+    "target_r": 0,
+    "last_entry": "11:30",
+    "filter": "trend"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 205,
+    "days": 41,
+    "net": 380.77,
+    "avg_r": 0.004,
+    "avg_r_gross": 0.136,
+    "win_pct": 44.4,
+    "costs": 12785.77,
+    "profit_factor": 1.01,
+    "max_dd": 8225.4
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "30-minute opening-range breakout, NIFTY on the same side of its open, by 10:00, stop far side, target 1.0R",
+   "spec": {
+    "family": "orb",
+    "or_min": 30,
+    "stop": "far",
+    "target_r": 1.0,
+    "last_entry": "10:00",
+    "filter": "index"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 173,
+    "days": 40,
+    "net": 139.96,
+    "avg_r": -0.001,
+    "avg_r_gross": 0.066,
+    "win_pct": 52.6,
+    "costs": 5537.44,
+    "profit_factor": 1.01,
+    "max_dd": 4558.86
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "30-minute opening-range breakout, NIFTY agrees and on the right side of VWAP, by 10:00, stop far side, target 1.0R",
+   "spec": {
+    "family": "orb",
+    "or_min": 30,
+    "stop": "far",
+    "target_r": 1.0,
+    "last_entry": "10:00",
+    "filter": "index+vwap"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 173,
+    "days": 40,
+    "net": 139.96,
+    "avg_r": -0.001,
+    "avg_r_gross": 0.066,
+    "win_pct": 52.6,
+    "costs": 5537.44,
+    "profit_factor": 1.01,
+    "max_dd": 4558.86
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "30-minute opening-range breakout, NIFTY on the same side of its open, by 11:30, stop far side, no target, out at 15:15",
+   "spec": {
+    "family": "orb",
+    "or_min": 30,
+    "stop": "far",
+    "target_r": 0,
+    "last_entry": "11:30",
+    "filter": "index"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 205,
+    "days": 41,
+    "net": -405.51,
+    "avg_r": -0.005,
+    "avg_r_gross": 0.061,
+    "win_pct": 49.8,
+    "costs": 6538.9,
+    "profit_factor": 0.99,
+    "max_dd": 5373.5
+   },
+   "blocks_positive": 2
+  },
+  {
+   "rule": "30-minute opening-range breakout, NIFTY agrees and on the right side of VWAP, by 11:30, stop far side, no target, out at 15:15",
+   "spec": {
+    "family": "orb",
+    "or_min": 30,
+    "stop": "far",
+    "target_r": 0,
+    "last_entry": "11:30",
+    "filter": "index+vwap"
+   },
+   "family": "orb",
+   "all": {
+    "trades": 205,
+    "days": 41,
+    "net": -405.51,
+    "avg_r": -0.005,
+    "avg_r_gross": 0.061,
+    "win_pct": 49.8,
+    "costs": 6538.9,
+    "profit_factor": 0.99,
+    "max_dd": 5373.5
+   },
+   "blocks_positive": 2
+  }
+ ],
+ "rules": {
+  "risk_per_trade_inr": 500,
+  "max_per_day": 5,
+  "slippage_bps": 2.0,
+  "flat_by": "15:15",
+  "charges": "Zerodha MIS",
+  "promotion": {
+   "min_oos_trades": 60,
+   "min_last_block_trades": 20
+  }
+ },
+ "failed": {},
+ "days_requested": 60
+}
