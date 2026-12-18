@@ -6450,8 +6450,17 @@
    "range_low": 874.15,
    "rank": 1,
    "within_limit": true,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 869.07,
+   "exit_time": "15:15",
+   "outcome": "flat",
+   "gross_inr": 92.46,
+   "costs_inr": 24.02,
+   "net_inr": 68.44,
+   "r_gross": 0.19,
+   "r_net": 0.141,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "aplus:2026-12-18:HINDUNILVR",
@@ -6472,8 +6481,17 @@
    "range_low": 2144.4,
    "rank": 2,
    "within_limit": true,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 2165.83,
+   "exit_time": "15:15",
+   "outcome": "flat",
+   "gross_inr": -357.88,
+   "costs_inr": 31.93,
+   "net_inr": -389.81,
+   "r_gross": -0.753,
+   "r_net": -0.821,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "aplus:2026-12-18:ITC",
@@ -6494,8 +6512,17 @@
    "range_low": 300.55,
    "rank": 3,
    "within_limit": true,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 303.06,
+   "exit_time": "15:15",
+   "outcome": "flat",
+   "gross_inr": -370.77,
+   "costs_inr": 35.11,
+   "net_inr": -405.88,
+   "r_gross": -0.747,
+   "r_net": -0.818,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "aplus:2026-12-18:SBILIFE",
@@ -6516,8 +6543,17 @@
    "range_low": 1795.9,
    "rank": 4,
    "within_limit": true,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 1823.96,
+   "exit_time": "10:15",
+   "outcome": "stop",
+   "gross_inr": -500.22,
+   "costs_inr": 32.56,
+   "net_inr": -532.78,
+   "r_gross": -1.013,
+   "r_net": -1.078,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "aplus:2026-12-18:ADANIPORTS",
@@ -6538,8 +6574,17 @@
    "range_low": 1836.4,
    "rank": 5,
    "within_limit": true,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 1836.97,
+   "exit_time": "15:15",
+   "outcome": "flat",
+   "gross_inr": -44.83,
+   "costs_inr": 33.09,
+   "net_inr": -77.92,
+   "r_gross": -0.092,
+   "r_net": -0.16,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "aplus:2026-12-18:TRENT",
@@ -6560,8 +6605,17 @@
    "range_low": 3191,
    "rank": 6,
    "within_limit": false,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 3229.65,
+   "exit_time": "10:45",
+   "outcome": "stop",
+   "gross_inr": -497.04,
+   "costs_inr": 37.36,
+   "net_inr": -534.4,
+   "r_gross": -1.014,
+   "r_net": -1.091,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "aplus:2026-12-18:BAJAJFINSV",
@@ -6582,8 +6636,17 @@
    "range_low": 1846.2,
    "rank": 7,
    "within_limit": false,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 1866.27,
+   "exit_time": "10:45",
+   "outcome": "stop",
+   "gross_inr": -488.59,
+   "costs_inr": 45.21,
+   "net_inr": -533.8,
+   "r_gross": -1.018,
+   "r_net": -1.112,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "aplus:2026-12-18:INDIGO",
@@ -6604,8 +6667,17 @@
    "range_low": 5472.5,
    "rank": 8,
    "within_limit": false,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 5556.11,
+   "exit_time": "11:40",
+   "outcome": "stop",
+   "gross_inr": -441.01,
+   "costs_inr": 29.18,
+   "net_inr": -470.19,
+   "r_gross": -1.013,
+   "r_net": -1.08,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "aplus:2026-12-18:JIOFIN",
@@ -6626,8 +6698,17 @@
    "range_low": 210.62,
    "rank": 9,
    "within_limit": false,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 210.22,
+   "exit_time": "15:15",
+   "outcome": "flat",
+   "gross_inr": 24.89,
+   "costs_inr": 63.11,
+   "net_inr": -38.22,
+   "r_gross": 0.05,
+   "r_net": -0.077,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "aplus:2026-12-18:TATASTEEL",
@@ -6648,8 +6729,17 @@
    "range_low": 161.97,
    "rank": 10,
    "within_limit": false,
-   "status": "open",
-   "feed": "kite-remote"
+   "status": "closed",
+   "feed": "kite-remote",
+   "exit": 162.27,
+   "exit_time": "15:15",
+   "outcome": "flat",
+   "gross_inr": -158.71,
+   "costs_inr": 63.05,
+   "net_inr": -221.76,
+   "r_gross": -0.318,
+   "r_net": -0.444,
+   "settled_at": "2026-12-18 15:43"
   },
   {
    "id": "lab:2026-12-18:SHRIRAMFIN",
@@ -6670,11 +6760,20 @@
    "range_low": 874.15,
    "rank": 1,
    "within_limit": true,
-   "status": "open",
+   "status": "closed",
    "feed": "kite-remote",
    "family": "gap_fade",
    "rule": "fade a 1.50%+ opening gap once it starts filling, by 11:00, target none (15:15)",
-   "promoted": false
+   "promoted": false,
+   "exit": 869.07,
+   "exit_time": "15:15",
+   "outcome": "flat",
+   "gross_inr": 168.09,
+   "costs_inr": 26.83,
+   "net_inr": 141.26,
+   "r_gross": 0.343,
+   "r_net": 0.289,
+   "settled_at": "2026-12-18 15:43"
   }
  ],
  "rules": {
