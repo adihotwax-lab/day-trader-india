@@ -122,3 +122,35 @@ class AutoFeed(unittest.TestCase):
             os.environ.pop("INDIA_DATA_URL", None)
             if old is not None:
                 os.environ["INDIA_DATA_URL"] = old
+
+
+@unittest.skipIf(ka is None, "backend dependencies not installed")
+class IntradayPaging(unittest.TestCase):
+    def test_long_intraday_request_is_paged_and_deduplicated(self):
+        calls = []
+
+        class Paging:
+            def historical_data(self, token, frm, to, interval):
+                calls.append((frm, to))
+                return [{"date": to.replace(hour=9, minute=15, second=0, microsecond=0), "open": 1, "high": 1,
+                         "low": 1, "close": 1, "volume": 1}]
+        orig = (ka._require_data_key, ka._data_kite, ka._instrument_token)
+        ka._require_data_key = lambda a: None
+        ka._data_kite = lambda: Paging()
+        ka._instrument_token = lambda k, s: 1
+        try:
+            out = ka.data_candles(symbol="SBIN", interval="5m", days=300, authorization="x")
+        finally:
+            ka._require_data_key, ka._data_kite, ka._instrument_token = orig
+        self.assertEqual(len(calls), 4)                      # 300 days in 90-day windows
+        self.assertTrue(all((b - a).days <= 90 for a, b in calls))
+        self.assertEqual(len(out["candles"]), len({c[0] for c in out["candles"]}))
+
+    def test_intraday_cap(self):
+        orig = ka._require_data_key
+        ka._require_data_key = lambda a: None
+        try:
+            with self.assertRaises(ka.HTTPException):
+                ka.data_candles(symbol="SBIN", interval="5m", days=401, authorization="x")
+        finally:
+            ka._require_data_key = orig

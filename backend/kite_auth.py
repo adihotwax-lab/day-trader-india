@@ -207,6 +207,9 @@ def data_status(authorization: str | None = Header(default=None)) -> dict[str, A
     return {"logged_in_today": _session_is_fresh(login_time), "login_time": login_time}
 
 
+INTRADAY_MAX_DAYS = 400
+
+
 @app.get("/data/candles")
 def data_candles(
     symbol: str = Query(..., min_length=1, max_length=40),
@@ -218,14 +221,21 @@ def data_candles(
     _require_data_key(authorization)
     if interval not in INTERVALS:
         raise HTTPException(status_code=400, detail="interval must be 5m, 15m or 1d")
-    if interval != "1d" and days > 60:
-        raise HTTPException(status_code=400, detail="intraday history is limited to 60 days here")
+    if interval != "1d" and days > INTRADAY_MAX_DAYS:
+        raise HTTPException(status_code=400, detail="intraday history is limited to %d days here" % INTRADAY_MAX_DAYS)
     kite = _data_kite()
     to = datetime.now(IST)
     frm = to - timedelta(days=days)
     try:
-        rows = kite.historical_data(_instrument_token(kite, symbol), frm.replace(tzinfo=None), to.replace(tzinfo=None),
-                                    INTERVALS[interval])
+        token = _instrument_token(kite, symbol)
+        # Kite serves at most 100 days of intraday candles per request: page through in 90-day windows.
+        step = timedelta(days=2000 if interval == "1d" else 90)
+        rows, start = [], frm
+        while start < to:
+            end = min(start + step, to)
+            rows.extend(kite.historical_data(token, start.replace(tzinfo=None), end.replace(tzinfo=None),
+                                             INTERVALS[interval]))
+            start = end + timedelta(seconds=1)
     except HTTPException:
         raise
     except Exception as exc:
@@ -233,10 +243,13 @@ def data_candles(
         if "Token" in name or "Permission" in name:
             raise HTTPException(status_code=409, detail="Kite refused the session. Log in again at /kite/login.") from exc
         raise HTTPException(status_code=502, detail="Kite could not return candles right now.") from exc
-    out = []
+    out, seen = [], set()
     for r in rows:
         ts = r["date"]
         ts = ts if isinstance(ts, datetime) else datetime.fromisoformat(str(ts))
         ts = ts.replace(tzinfo=IST) if ts.tzinfo is None else ts.astimezone(IST)
+        if ts in seen:          # windows touch at their edges
+            continue
+        seen.add(ts)
         out.append([ts.isoformat(), r["open"], r["high"], r["low"], r["close"], r.get("volume") or 0])
     return {"symbol": symbol.upper(), "interval": interval, "candles": out}
