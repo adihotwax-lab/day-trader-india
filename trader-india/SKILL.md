@@ -36,7 +36,7 @@ python3 "${CLAUDE_SKILL_DIR}/nse.py" orb --date 2026-12-11 --at 10:00
 python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --days 60             # the same rule over ~60 sessions
 python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --stop far --target-r 2 --no-entries-after 10:00
 python3 "${CLAUDE_SKILL_DIR}/nse.py" news --hours 48 --log             # headlines scored good/bad, logged daily
-python3 "${CLAUDE_SKILL_DIR}/nse.py" groups --with-news             # group stocks by character and news activity
+python3 "${CLAUDE_SKILL_DIR}/nse.py" groups --with-news --universe-file universe/nifty500.txt   # group the NIFTY 500 by character and news
 python3 "${CLAUDE_SKILL_DIR}/nse.py" orb --record                   # simulated fills -> data/paper_ledger.sqlite3
 python3 "${CLAUDE_SKILL_DIR}/nse.py" research                       # walk-forward: pick on old days, score on new ones
 python3 "${CLAUDE_SKILL_DIR}/nse.py" journal mark                   # during the session (10:05 IST): mark today's setups
@@ -180,10 +180,10 @@ Each stock goes into a group with a paper "watch" rule:
 | group | watch rule |
 | --- | --- |
 | trending | buy a close above the 55-day high in an uptrend, sell a close below the 20-day low |
-| reverting | buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days |
+| reverting | hold while above the 200-day average (2% band); no reversion rule, see below |
 | neutral | hold while above the 200-day average (2% band) |
 
-News-active stocks have 6+ shock days a year, or 15+ headlines a week with `--with-news`.
+News-active stocks are the top ~10%: 7.5+ shock days a year, or 20+ headlines a week with `--with-news`.
 
 Writes `journal/india-groups.json` (universe) and `portfolio/groups.json` (holdings,
 never committed). The `portfolio check --final` run adds `GROUP` lines when a holding's
@@ -199,6 +199,13 @@ Why groups are built on character and not on "each stock's best strategy" (Dec 2
 - How a stock reacted to past shocks did not carry over (17 of 34, a coin flip).
 - On 2023-26 holding beat every group's rule on return. The rules mostly cut the
   drawdown. Treat groups as a way to watch, not as an edge.
+- Re-checked on the NIFTY 500 (`universe/nifty500.txt`, 371 stocks with history):
+  - per-stock picks ranked 5.36 of 10 (random 5.5);
+  - character carry-over was 0.23;
+  - shock reaction carried over in 99 of 201, a coin flip;
+  - trend rules beat reversion rules in every group, reverters included (+273% vs +12%),
+    so reverters get the trend guard;
+  - holding beat every rule. These are today's members, so survivorship flatters holding.
 
 ## News factor
 
@@ -209,6 +216,7 @@ Sources: Yahoo's RSS feed always, and Google News RSS when the environment allow
 news.google.com (much better coverage of Indian stocks).
 
 - `news --log` scores the NIFTY 50 and keeps the day in `journal/india-news-log.json`.
+  `--news-active` adds the news-active NIFTY 500 stocks from the last `groups` run.
 - `journal mark` stamps each new mark with its stock's news score. It flags
   `NEWS AGAINST` when the news points the other way (bad news on a buy, good news on
   a short). `journal report` shows the forward test: settled live marks with the

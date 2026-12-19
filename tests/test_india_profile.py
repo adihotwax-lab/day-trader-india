@@ -69,7 +69,7 @@ class Groups(unittest.TestCase):
         g = P.build_groups(hist, None, date(2020, 1, 1), date(2021, 8, 20))
         self.assertEqual(g["groups"], {"trending": ["T"], "reverting": ["R"]})
         self.assertEqual(g["stocks"]["T"]["family"], "breakout_up")
-        self.assertEqual(g["stocks"]["R"]["family"], "boll")
+        self.assertEqual(g["stocks"]["R"]["family"], "trend")       # NIFTY 500 evidence: no reversion rule
         self.assertIn("hold_ret_pct", g["stocks"]["R"])
 
     def test_signal_now_reports_a_fresh_event_only_on_the_last_bar(self):

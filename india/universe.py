@@ -44,6 +44,23 @@ def load_symbols(symbols: str | None = None, universe_file: str | None = None) -
     return out
 
 
+def names_from_file(universe_file: str) -> dict:
+    """Company names from a universe file's comments ("SYM  # Name | Industry"), for news searches."""
+    out = {}
+    with open(universe_file, encoding="utf-8") as fh:
+        for line in fh:
+            if "#" not in line or line.lstrip().startswith("#"):
+                continue
+            sym, rest = line.split("#", 1)
+            name = rest.split("|", 1)[0].strip()
+            for suffix in (" Ltd.", " Limited", " Ltd"):
+                if name.endswith(suffix):
+                    name = name[: -len(suffix)].strip()
+            if sym.strip() and name:
+                out[sym.strip().upper()] = name
+    return out
+
+
 # Broad sector for the money-flow view (NSE industry classification, simplified).
 SECTORS = {
     "Banks": ["AXISBANK", "HDFCBANK", "ICICIBANK", "KOTAKBANK", "SBIN"],

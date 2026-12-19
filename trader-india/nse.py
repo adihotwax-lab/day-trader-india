@@ -503,7 +503,9 @@ def cmd_groups(args, feed):
     counts = None
     if args.with_news:
         from india import news as N
-        names = dict(NAMES, **{h["symbol"]: h["name"] for h in holdings})
+        from india.universe import names_from_file
+        file_names = names_from_file(args.universe_file) if args.universe_file else {}
+        names = {**file_names, **NAMES, **{h["symbol"]: h["name"] for h in holdings}}
         sc = N.stock_scores(sorted(set(hist) | set(hold_hist)), names, hours=168)
         counts = {s_: v["headlines"] for s_, v in sc.items()}
     uni = PR.build_groups(hist, idx, since, until, counts)
@@ -533,8 +535,8 @@ def cmd_groups(args, feed):
             print("  %-9s %2d stocks (rule beat holding on %d; cut the drawdown on %d). Watch: %s" % (
                 grp, len(syms), beat, sum(1 for x in syms if st[x]["rule_dd_pct"] < st[x]["hold_dd_pct"]), fam))
             print("            " + ", ".join(x + ("*" if st[x]["news_active"] else "") for x in syms))
-        print("  * news-active (6+ shock days a year%s): %s" % (
-            " or 15+ headlines a week" if counts else "", ", ".join(doc["news_active"]) or "none"))
+        print("  * news-active (7.5+ shock days a year%s): %s" % (
+            " or 20+ headlines a week" if counts else "", ", ".join(doc["news_active"]) or "none"))
     if mine:
         alerts = PR.watch_alerts(mine, hold_hist, {h["symbol"]: h["name"] for h in holdings})
         print("Group watch signals on the latest close:" if alerts else "No group watch signals on the latest close.")
@@ -864,10 +866,18 @@ def cmd_kite_status(args, feed):
 def cmd_news(args, feed):
     """Headlines per stock, scored good/bad (india/news.py); --log keeps the day's NIFTY 50 scores."""
     from india import news as N
-    from india.universe import NAMES
+    from india.universe import NAMES, names_from_file
     symbols = load_symbols(args.symbols, args.universe_file)
+    names = dict(NAMES)
+    if args.news_active:       # add the news-active stocks from the last `groups` run (NIFTY 500)
+        gp = os.path.join("journal", "india-groups.json")
+        if os.path.exists(gp):
+            with open(gp, encoding="utf-8") as fh:
+                symbols += [x for x in json.load(fh).get("news_active", []) if x not in symbols]
+        if os.path.exists(os.path.join("universe", "nifty500.txt")):
+            names = {**names_from_file(os.path.join("universe", "nifty500.txt")), **NAMES}
     now = datetime.now(IST)
-    scores = N.stock_scores(symbols, NAMES, hours=args.hours, now=now)
+    scores = N.stock_scores(symbols, names, hours=args.hours, now=now)
     if args.log and not args.no_write:
         N.log_day(scores, now.date().isoformat())
     items = [dict(i, symbol=s_) for s_, v in scores.items() for i in v["items"]]
@@ -914,6 +924,7 @@ def main(argv=None):
     p.add_argument("--flat-by", default="15:15")
     p.add_argument("--long-only", action="store_true")
     p.add_argument("--hours", type=int, default=24, help="news lookback")
+    p.add_argument("--news-active", action="store_true", help="news: also the news-active stocks from journal/india-groups.json")
     p.add_argument("--with-news", action="store_true", help="groups: count each stock's headlines this week (slow)")
     p.add_argument("--log", action="store_true", help="news: keep today's scores in journal/india-news-log.json")
     p.add_argument("--no-news", action="store_true", help="journal mark / portfolio check: skip the news lookup")

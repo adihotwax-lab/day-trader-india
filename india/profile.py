@@ -156,20 +156,23 @@ def fit_groups(hist: dict, train: tuple, test: tuple, families=FAMILIES, min_bar
 # What the evidence supports (see trader-india/SKILL.md, Dec 2026, 61 stocks, 2018-26):
 #   * a stock's best strategy on past years says nothing about its next years (rank ~ random);
 #   * its character does carry over (10-day variance ratio, correlation 0.46 between periods),
-#     and trend rules did relatively better on trenders than on reverters;
+#     and trend rules did relatively better on trenders than on reverters; on the NIFTY 500 the
+#     carry-over was weaker (0.23) and trend rules beat reversion rules in every group;
 #   * how a stock reacted to past shocks did not carry over (17 of 34, a coin flip).
 # So groups are built on character and news activity, and each group gets the family that
 # suits that character, to be watched in paper, not a per-stock best-in-backtest rule.
 GROUP_RULE = {
     "trending": ("breakout_up", {"entry": 55, "exit": 20}, "buy a close above the 55-day high in an uptrend, "
                  "sell a close below the 20-day low"),
-    "reverting": ("boll", {"k": 2.0, "max_days": 10}, "buy a close below the lower 2-SD Bollinger band "
-                  "above the 200-day average, sell at the middle band or after 10 days"),
+    # On the NIFTY 500 (371 stocks, chosen on 2018-22, checked on 2023-26), trend rules beat
+    # reversion rules even on "reverting" stocks (+273% vs +12%), so reverters get the trend guard.
+    "reverting": ("trend", {"n": 200, "band": 0.02}, "hold while above the 200-day average (2% band), "
+                  "step aside below it"),
     "neutral": ("trend", {"n": 200, "band": 0.02}, "hold while above the 200-day average (2% band), "
                 "step aside below it"),
 }
-NEWS_ACTIVE_SHOCKS = 6.0      # shock days a year
-NEWS_ACTIVE_HEADLINES = 15    # company headlines in the news window
+NEWS_ACTIVE_SHOCKS = 7.5      # shock days a year (top ~10% of the NIFTY 500)
+NEWS_ACTIVE_HEADLINES = 20    # company headlines in the news window (top ~10%)
 
 
 def build_groups(hist: dict, index_bars: list | None, since: date, until: date,
