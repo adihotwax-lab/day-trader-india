@@ -46,6 +46,26 @@ class Scoring(unittest.TestCase):
         self.assertEqual(N.label(-0.4), "bad news")
 
 
+class Relevance(unittest.TestCase):
+    def test_headline_must_name_the_company(self):
+        self.assertTrue(N.relevant("Airtel hikes tariffs", "BHARTIARTL", "Bharti Airtel"))
+        self.assertTrue(N.relevant("Suzlon bags order from NTPC", "SUZLON", "Suzlon Energy"))
+        self.assertFalse(N.relevant("OYO shares hit 20% upper circuit", "M&M", "Mahindra & Mahindra"))
+
+    def test_foreign_namesakes_roundups_and_price_recaps_are_not_news(self):
+        self.assertFalse(N.relevant("TD Securities Downgrades Tecsys (TCS:CA) to a Sell Rating", "TCS", "TCS"))
+        self.assertFalse(N.relevant("Sensex crashes 900 points; Infosys, HCLTech drag", "INFY", "Infosys"))
+        self.assertFalse(N.relevant("Axis Bank slides Thursday, underperforms competitors", "AXISBANK", "Axis Bank"))
+        self.assertTrue(N.recap("Trent Share Price Falls 2.03%: Price Action Review"))
+        self.assertFalse(N.recap("Bharti Airtel pays DoT penalty"))
+
+    def test_irrelevant_items_do_not_move_the_score(self):
+        items = [{"time": "2026-12-21 08:00", "score": 0.0, "title": "x", "relevant": False},
+                 {"time": "2026-12-21 08:00", "score": 0.6, "title": "y", "relevant": True}]
+        s = N.summarize(items, NOW)
+        self.assertEqual((s["score"], s["headlines"]), (0.6, 1))
+
+
 class ForwardTest(unittest.TestCase):
     def test_effect_splits_settled_marks_by_the_news_at_marking(self):
         marks = [{"status": "closed", "side": "LONG", "news": 0.5, "net_inr": 300, "r_net": 0.6},

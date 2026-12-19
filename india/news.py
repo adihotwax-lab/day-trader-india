@@ -48,6 +48,55 @@ NEGATIVE = {
 }
 
 
+# How headlines name NIFTY 50 companies, beyond the full name and the NSE symbol
+ALIASES = {
+    "BHARTIARTL": ["airtel"], "HINDUNILVR": ["hul", "hindustan unilever"], "RELIANCE": ["ril", "reliance"],
+    "SBIN": ["sbi"], "LT": ["l&t", "larsen"], "M&M": ["mahindra"], "ETERNAL": ["zomato", "eternal"],
+    "TCS": ["tata consultancy"], "INFY": ["infosys"], "INDIGO": ["indigo", "interglobe"], "KOTAKBANK": ["kotak"],
+    "BAJAJ-AUTO": ["bajaj auto"], "DRREDDY": ["dr reddy", "dr. reddy"], "ULTRACEMCO": ["ultratech"],
+    "TMPV": ["tata motors"], "POWERGRID": ["power grid", "powergrid"], "COALINDIA": ["coal india"],
+    "ADANIPORTS": ["adani ports"], "ADANIENT": ["adani enterprises"], "APOLLOHOSP": ["apollo hospital"],
+    "EICHERMOT": ["eicher", "royal enfield"], "HCLTECH": ["hcl tech", "hcltech"], "TECHM": ["tech mahindra"],
+    "JIOFIN": ["jio financial"], "SUNPHARMA": ["sun pharma"], "TATACONSUM": ["tata consumer"],
+    "MAXHEALTH": ["max healthcare"], "NESTLEIND": ["nestle"], "BEL": ["bharat electronics", "bel"],
+}
+# market-wide or roundup headlines: they say little about one stock
+MARKET_WIDE = ("sensex", "nifty", "stocks today", "stocks to watch", "stocks to buy", "top gainers", "top losers",
+               "market live", "markets live", "stock market today", "share market today", "buzzing stocks")
+_GENERIC = {"the", "india", "indian", "ltd", "limited", "bank", "industries", "tata", "adani", "bajaj", "hdfc",
+            "state", "power", "max", "sun", "coal", "bharat", "asian", "nippon", "city", "union", "national"}
+
+
+def aliases(sym: str, name: str | None) -> list[str]:
+    out = {sym.lower()} | set(ALIASES.get(sym, []))
+    if name:
+        out.add(name.lower())
+        first = re.split(r"[\s&]+", name.lower())[0]
+        if len(first) > 3 and first not in _GENERIC:
+            out.add(first)
+    return sorted(out)
+
+
+_RECAP = re.compile(r"\b(falls|slides|drops|declines|rises|gains|rallies|advances|climbs|sinks|outperforms|underperforms)"
+                    r" (monday|tuesday|wednesday|thursday|friday)\b|price action review|share price (today|live)|"
+                    r"stock price (today|live)|shares? (up|down) \d|\d+(\.\d+)?% (up|down|higher|lower)\b")
+
+
+def recap(title: str) -> bool:
+    """A price recap ("Axis Bank slides Thursday") restates a move already in the chart: not news."""
+    return bool(_RECAP.search(title.lower()))
+
+
+def relevant(title: str, sym: str, name: str | None) -> bool:
+    """The headline names this company, is not about a foreign-listed namesake, and is not a market roundup."""
+    t = title.lower()
+    if re.search(r"\([a-z]+:(?!ns|nse|bse)[a-z]+\)", t):     # e.g. "(TCS:CA)": another exchange's ticker
+        return False
+    if any(w in t for w in MARKET_WIDE) or recap(title):
+        return False
+    return any(re.search(r"(?<![a-z0-9])" + re.escape(a) + r"(?![a-z0-9])", t) for a in aliases(sym, name))
+
+
 def score_headline(title: str) -> float:
     t = " " + re.sub(r"\s+", " ", title.lower()) + " "
     s = 0.0
@@ -58,10 +107,19 @@ def score_headline(title: str) -> float:
     return max(-1.0, min(1.0, s))
 
 
-def _rss(url: str, timeout: int = 15) -> list[tuple[datetime | None, str, str]]:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        root = ET.fromstring(r.read())
+def _rss(url: str, timeout: int = 15, tries: int = 3) -> list[tuple[datetime | None, str, str]]:
+    import time as _time
+    import urllib.error
+    for k in range(tries):
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                root = ET.fromstring(r.read())
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or k == tries - 1:
+                raise
+            _time.sleep(3 * (k + 1))           # Google News rate limit: back off and retry
     out = []
     for it in root.iter("item"):
         stamp = it.findtext("pubDate") or ""
@@ -101,13 +159,16 @@ def headlines(sym: str, name: str | None, hours: int, now: datetime, sources=("y
             if not title or key in seen:
                 continue
             seen.add(key)
+            rel = relevant(title, sym, name) if src == "google" else not (any(w in title.lower() for w in MARKET_WIDE)
+                                                                             or recap(title))
             items.append({"time": when.strftime("%Y-%m-%d %H:%M") if when else None, "title": title, "link": link,
-                          "source": src, "score": round(score_headline(title), 2)})
+                          "source": src, "relevant": rel, "score": round(score_headline(title), 2) if rel else 0.0})
     return items, errors
 
 
 def summarize(items: list, now: datetime) -> dict:
     """A stock's news score: recency-weighted mean of its scored headlines (last 24h count double)."""
+    items = [i for i in items if i.get("relevant", True)]
     scored = [i for i in items if i["score"]]
     if not scored:
         return {"score": 0.0, "headlines": len(items), "scored": 0, "top": None}
@@ -123,7 +184,7 @@ def summarize(items: list, now: datetime) -> dict:
             "top": {"title": top["title"], "score": top["score"], "time": top["time"]}}
 
 
-def stock_scores(symbols: list, names: dict, hours: int = 48, now: datetime | None = None, workers: int = 8,
+def stock_scores(symbols: list, names: dict, hours: int = 48, now: datetime | None = None, workers: int = 2,
                  sources=("yahoo", "google")) -> dict:
     """{symbol: summary + items} for every symbol; errors are kept, never raised."""
     from concurrent.futures import ThreadPoolExecutor

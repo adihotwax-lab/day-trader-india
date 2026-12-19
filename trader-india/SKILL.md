@@ -181,6 +181,11 @@ news.google.com (much better coverage of Indian stocks).
   news, against it, and with none.
 - `portfolio check` adds `NEWS good/bad on <holding>` alerts for strong headlines (once
   each), and warns on a Groww idea if the stock has bad news.
+- Only headlines that name the company count (aliases such as Airtel, HUL, SBI, L&T).
+  Market roundups ("Sensex crashes"), foreign namesakes ("Tecsys (TCS:CA)") and price
+  recaps ("Axis Bank slides Thursday") are kept but not scored: a recap restates the
+  chart, it is not news. Google News allows few requests a second: 2 workers, with backoff.
+- The word list cannot judge size: a INR 2 lakh penalty scores like a big one.
 - There is no free archive of past Indian headlines, so news cannot be backtested.
   It stays a warning, never a trade trigger or veto, until the forward record shows
   trades with the news beating trades against it.
