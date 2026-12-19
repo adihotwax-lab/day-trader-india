@@ -35,7 +35,7 @@ python3 "${CLAUDE_SKILL_DIR}/nse.py" orb                            # latest ses
 python3 "${CLAUDE_SKILL_DIR}/nse.py" orb --date 2026-12-11 --at 10:00
 python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --days 60             # the same rule over ~60 sessions
 python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --stop far --target-r 2 --no-entries-after 10:00
-python3 "${CLAUDE_SKILL_DIR}/nse.py" news --symbols RELIANCE,TCS --hours 24
+python3 "${CLAUDE_SKILL_DIR}/nse.py" news --hours 48 --log             # headlines scored good/bad, logged daily
 python3 "${CLAUDE_SKILL_DIR}/nse.py" orb --record                   # simulated fills -> data/paper_ledger.sqlite3
 python3 "${CLAUDE_SKILL_DIR}/nse.py" research                       # walk-forward: pick on old days, score on new ones
 python3 "${CLAUDE_SKILL_DIR}/nse.py" journal mark                   # during the session (10:05 IST): mark today's setups
@@ -165,6 +165,25 @@ one continuous portfolio, holding made +240% and only 7 of 39 momentum settings 
 it, with deeper drawdowns. Picking the best rule each year made +122% against +179%
 for holding. Not promoted. Both use today's NIFTY 50 members, which flatters
 momentum and holding alike (survivorship).
+
+## News factor
+
+`india/news.py` scores headlines per stock with a finance word list. Good words include
+"beats estimates", "upgrade" and "order win"; bad ones include "probe", "downgrade" and
+"misses estimates". Each headline is clipped to -1..+1, and the last 24 hours count double.
+Sources: Yahoo's RSS feed always, and Google News RSS when the environment allows
+news.google.com (much better coverage of Indian stocks).
+
+- `news --log` scores the NIFTY 50 and keeps the day in `journal/india-news-log.json`.
+- `journal mark` stamps each new mark with its stock's news score. It flags
+  `NEWS AGAINST` when the news points the other way (bad news on a buy, good news on
+  a short). `journal report` shows the forward test: settled live marks with the
+  news, against it, and with none.
+- `portfolio check` adds `NEWS good/bad on <holding>` alerts for strong headlines (once
+  each), and warns on a Groww idea if the stock has bad news.
+- There is no free archive of past Indian headlines, so news cannot be backtested.
+  It stays a warning, never a trade trigger or veto, until the forward record shows
+  trades with the news beating trades against it.
 
 ## Holdings: strategy lab and trend guard
 

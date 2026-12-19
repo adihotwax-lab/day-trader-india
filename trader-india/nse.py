@@ -359,6 +359,19 @@ def cmd_research(args, feed):
 RESEARCH_PATH = os.path.join("journal", "india-research.json")
 
 
+def _stamp_news(marks, now):
+    """Stamp each new mark with its stock's news score at marking time (the forward test of news)."""
+    from india import news as N
+    from india.universe import NAMES
+    syms = sorted({m["symbol"] for m in marks})
+    scores = N.stock_scores(syms, NAMES, hours=48, now=now)
+    for m in marks:
+        v = scores.get(m["symbol"], {})
+        m["news"] = v.get("score", 0.0)
+        m["news_top"] = (v.get("top") or {}).get("title")
+        m["news_against"] = N.against(m["side"], m["news"])
+
+
 def cmd_journal(args, feed):
     """mark | resolve | replay | report: the paper forward test."""
     from dataclasses import replace
@@ -407,11 +420,14 @@ def cmd_journal(args, feed):
                                                  champ["rule"]))
         else:
             added = J.mark_day(doc, hist, today, rules, args.preset, "live", now, cfg.max_trades_per_day, feed.name)
+        if added and not args.no_news:
+            _stamp_news(added, now)
         lines.append("Marked %d new setups at %s IST:" % (len(added), now.strftime("%H:%M")))
         for m in added:
-            lines.append("  %-11s %-10s at %s  entry %s  stop %s  target %s  %d sh%s" % (
+            lines.append("  %-11s %-10s at %s  entry %s  stop %s  target %s  %d sh%s%s" % (
                 m["symbol"], m["action"], m["signal_bar_close"], m["entry"], m["stop"], m["target"], m["qty"],
-                "" if m["within_limit"] else "  (over the 5-a-day limit)"))
+                "" if m["within_limit"] else "  (over the 5-a-day limit)",
+                "  NEWS AGAINST: " + (m.get("news_top") or "") if m.get("news_against") else ""))
     elif action == "replay":
         days = hist.sessions[-args.sessions:]
         for d in days:
@@ -434,6 +450,12 @@ def cmd_journal(args, feed):
                     m["net_inr"], m["r_net"]))
     J.save(doc, path)
     board = J.scoreboard([m for m in doc["marks"] if m["preset"] == args.preset])
+    from india.news import effect
+    ne = effect([m for m in doc["marks"] if m["preset"] == args.preset and m["mode"] == "live"])
+    if any(v["trades"] for v in ne.values()):
+        lines.append("News factor so far (live marks): " + "; ".join(
+            "%s %d trades INR %+.0f%s" % (k, v["trades"], v["net_inr"], " (%+.3fR)" % v["avg_r"] if v["avg_r"] is not None else "")
+            for k, v in ne.items()))
     research = None
     if os.path.exists(RESEARCH_PATH):
         with open(RESEARCH_PATH, encoding="utf-8") as fh:
@@ -605,6 +627,35 @@ def _safe_bars(feed, sym):
         return None, str(e)
 
 
+def _holdings_news(holdings, now):
+    """News scores for the equity holdings, and an alert for each strong headline not alerted before.
+    Kept under portfolio/ (personal): which headlines were already sent."""
+    from india import news as N
+    eq = [h for h in holdings if h["kind"] not in ("debt", "gold")]
+    names = {h["symbol"]: h["name"] for h in eq}
+    scores = N.stock_scores([h["symbol"] for h in eq], names, hours=48, now=now)
+    seen_path = os.path.join("portfolio", "news-seen.json")
+    seen = []
+    if os.path.exists(seen_path):
+        with open(seen_path, encoding="utf-8") as fh:
+            seen = json.load(fh)
+    alerts, out = [], {}
+    for sym, v in scores.items():
+        if not v["headlines"]:
+            continue
+        out[sym] = dict(v, label=N.label(v["score"]))
+        for it in v["items"]:
+            key = it["title"].lower()[:70]
+            if abs(it["score"]) >= 0.5 and key not in seen:
+                seen.append(key)
+                alerts.append("NEWS %s on %s (%+.1f): %s" % ("good" if it["score"] > 0 else "bad", names[sym],
+                                                             it["score"], it["title"]))
+    os.makedirs("portfolio", exist_ok=True)
+    with open(seen_path, "w", encoding="utf-8") as fh:
+        json.dump(seen[-500:], fh)
+    return out, alerts
+
+
 def cmd_portfolio(args, feed):
     """portfolio check | replay: your holdings, their alerts, and the virtual swing book."""
     from india import portfolio as P
@@ -671,6 +722,10 @@ def cmd_portfolio(args, feed):
     prices = {s: a["price"] for s, a in analyses.items()}
     m = G.mark(gbook, prices)
     alerts = alerts + ["TREND " + text for key, text in trend_events]
+    news = {}
+    if not args.no_news:
+        news, news_alerts = _holdings_news(holdings, now)
+        alerts = alerts + news_alerts
     lab_path = os.path.join("portfolio", "lab.json")
     lab_doc = None
     if os.path.exists(lab_path):
@@ -679,13 +734,19 @@ def cmd_portfolio(args, feed):
     confident = S.confident_rules(_lab_gate_stats(lab_doc), {"closed": [dict(t, why="breakout_up", net_pct=t["net"] / (t["entry"] * t["qty"]) * 100) for t in gbook["breakout"]["closed"]],
                                                             "sessions": gbook["sessions"]}) if lab_doc else []
     groww = []
+    from india.news import against
     for line in trades:
         if line.startswith("BREAKOUT BUY") and "breakout_up" in confident:
-            groww.append("CONSIDER ON GROWW (you place it, your decision): " + line)
+            sym = line.split()[2] if len(line.split()) > 2 else ""
+            warn = ""
+            if sym in news and against("BUY", news[sym]["score"]):
+                warn = " WARNING: bad news on it: %s" % (news[sym]["top"] or {}).get("title", "")
+            groww.append("CONSIDER ON GROWW (you place it, your decision): " + line + warn)
     payload = {"time": now.strftime("%Y-%m-%d %H:%M"), "feed": feed.name, "market_day": market_day,
                "portfolio": summary, "alerts": alerts, "virtual_trades": trades, "virtual_book": m,
                "trend": G.standing(hist, holdings),
-               "open_positions": gbook["breakout"]["open"], "confident_rules": confident, "groww_alerts": groww, "failed": failed}
+               "open_positions": gbook["breakout"]["open"], "confident_rules": confident, "groww_alerts": groww, "failed": failed,
+               "news": {s_: {"score": v["score"], "label": v["label"], "top": v["top"]} for s_, v in news.items()}}
     if args.json:
         print(json.dumps(payload, indent=2, default=str))
     else:
@@ -732,37 +793,30 @@ def cmd_kite_status(args, feed):
 
 
 def cmd_news(args, feed):
+    """Headlines per stock, scored good/bad (india/news.py); --log keeps the day's NIFTY 50 scores."""
+    from india import news as N
+    from india.universe import NAMES
     symbols = load_symbols(args.symbols, args.universe_file)
-    items = []
-    for sym in symbols:
-        url = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%s&region=IN&lang=en-IN" % urllib.parse.quote(yahoo_symbol(sym))
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                root = ET.fromstring(r.read())
-        except Exception as e:  # network or XML
-            items.append({"symbol": sym, "error": str(e)})
-            continue
-        for it in root.iter("item"):
-            stamp = it.findtext("pubDate") or ""
-            try:
-                when = datetime.strptime(stamp, "%a, %d %b %Y %H:%M:%S %z").astimezone(IST)
-            except ValueError:
-                when = None
-            if when and when < datetime.now(IST) - timedelta(hours=args.hours):
-                continue
-            items.append({"symbol": sym, "time": when.strftime("%Y-%m-%d %H:%M") if when else stamp,
-                          "title": (it.findtext("title") or "").strip(), "link": it.findtext("link")})
-    payload = {"mode": "news", "hours": args.hours, "items": items}
+    now = datetime.now(IST)
+    scores = N.stock_scores(symbols, NAMES, hours=args.hours, now=now)
+    if args.log and not args.no_write:
+        N.log_day(scores, now.date().isoformat())
+    items = [dict(i, symbol=s_) for s_, v in scores.items() for i in v["items"]]
+    errors = sorted({e.split(":")[0] for v in scores.values() for e in v["errors"]})
+    payload = {"mode": "news", "hours": args.hours, "items": items, "sources_failed": errors,
+               "scores": {s_: {k: v[k] for k in ("score", "headlines", "scored", "top")} for s_, v in scores.items()}}
     if args.json:
         print(json.dumps(payload, indent=2))
     else:
-        print("Headlines, last %d hours (Yahoo, IST)" % args.hours)
-        for i in items:
-            print("  %-11s %s" % (i["symbol"], "ERROR " + i["error"] if "error" in i else "%s  %s" % (i["time"], i["title"])))
+        with_news = {s_: v for s_, v in scores.items() if v["headlines"]}
+        print("News, last %d hours: %d of %d stocks have headlines%s" % (
+            args.hours, len(with_news), len(symbols), "; source unavailable: " + ", ".join(errors) if errors else ""))
+        for s_, v in sorted(with_news.items(), key=lambda kv: kv[1]["score"]):
+            top = v["top"] or {}
+            print("  %-11s %+.2f %-10s %d headlines  %s" % (s_, v["score"], N.label(v["score"]), v["headlines"],
+                                                        top.get("title", "")[:90]))
     write_out("news", payload, args)
     return 0
-
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -791,6 +845,8 @@ def main(argv=None):
     p.add_argument("--flat-by", default="15:15")
     p.add_argument("--long-only", action="store_true")
     p.add_argument("--hours", type=int, default=24, help="news lookback")
+    p.add_argument("--log", action="store_true", help="news: keep today's scores in journal/india-news-log.json")
+    p.add_argument("--no-news", action="store_true", help="journal mark / portfolio check: skip the news lookup")
     p.add_argument("--show", type=int, default=10)
     p.add_argument("--record", action="store_true", help="orb: log simulated fills to the paper ledger")
     p.add_argument("--json", action="store_true")

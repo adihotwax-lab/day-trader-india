@@ -57,3 +57,19 @@ SECTORS = {
     "Industrials & Infra": ["ADANIENT", "ADANIPORTS", "BEL", "BHARTIARTL", "INDIGO", "LT"],
 }
 SECTOR_OF = {sym: sector for sector, syms in SECTORS.items() for sym in syms}
+
+# Company names, for news searches by name (headlines rarely use the NSE symbol)
+NAMES = {
+    "ADANIENT": "Adani Enterprises", "ADANIPORTS": "Adani Ports", "APOLLOHOSP": "Apollo Hospitals",
+    "ASIANPAINT": "Asian Paints", "AXISBANK": "Axis Bank", "BAJAJ-AUTO": "Bajaj Auto", "BAJFINANCE": "Bajaj Finance",
+    "BAJAJFINSV": "Bajaj Finserv", "BEL": "Bharat Electronics", "BHARTIARTL": "Bharti Airtel", "CIPLA": "Cipla",
+    "COALINDIA": "Coal India", "DRREDDY": "Dr Reddy's", "EICHERMOT": "Eicher Motors", "ETERNAL": "Eternal Zomato",
+    "GRASIM": "Grasim", "HCLTECH": "HCLTech", "HDFCBANK": "HDFC Bank", "HDFCLIFE": "HDFC Life", "HINDALCO": "Hindalco",
+    "HINDUNILVR": "Hindustan Unilever", "ICICIBANK": "ICICI Bank", "INDIGO": "IndiGo InterGlobe", "INFY": "Infosys",
+    "ITC": "ITC Ltd", "JIOFIN": "Jio Financial", "JSWSTEEL": "JSW Steel", "KOTAKBANK": "Kotak Mahindra Bank",
+    "LT": "Larsen & Toubro", "M&M": "Mahindra & Mahindra", "MARUTI": "Maruti Suzuki", "MAXHEALTH": "Max Healthcare",
+    "NESTLEIND": "Nestle India", "NTPC": "NTPC", "ONGC": "ONGC", "POWERGRID": "Power Grid", "RELIANCE": "Reliance Industries",
+    "SBILIFE": "SBI Life", "SBIN": "State Bank of India", "SHRIRAMFIN": "Shriram Finance", "SUNPHARMA": "Sun Pharma",
+    "TATACONSUM": "Tata Consumer", "TATASTEEL": "Tata Steel", "TCS": "TCS", "TECHM": "Tech Mahindra", "TITAN": "Titan",
+    "TMPV": "Tata Motors Passenger", "TRENT": "Trent", "ULTRACEMCO": "UltraTech Cement", "WIPRO": "Wipro",
+}
