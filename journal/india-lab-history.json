@@ -1,0 +1,37 @@
+[
+ {
+  "run": "2026-12-18T15:44+05:30",
+  "feed": "kite-remote",
+  "sessions": 42,
+  "span": [
+   "2026-10-21",
+   "2026-12-18"
+  ],
+  "variants": 212,
+  "oos": {
+   "trades": 36,
+   "net": -3060.3,
+   "avg_r": -0.176,
+   "avg_r_gross": -0.095
+  },
+  "champion": "fade a 1.50%+ opening gap once it starts filling, by 11:00, target none (15:15)",
+  "spec": {
+   "family": "gap_fade",
+   "gap": 0.015,
+   "target": "none",
+   "last_entry": "11:00"
+  },
+  "promoted": false,
+  "families": {
+   "gap_fade": 0.192,
+   "orb": 0.032,
+   "opening_drive": -0.059,
+   "late_momentum": -0.069,
+   "gap_go": -0.113,
+   "pdhl": -0.118,
+   "vwap_pullback": -0.129,
+   "vwap_revert": -0.158
+  },
+  "forward_of_previous_pick": null
+ }
+]

@@ -481,8 +481,11 @@ def cmd_strategies(args, feed):
                      generated=now.isoformat(timespec="minutes"))
     doc["failed"] = failed
     doc["days_requested"] = days
+    entry = None
     if not args.no_write:
         IL.save_lab(doc)
+        from india import journal as J
+        entry = IL.record_run(doc, J.load())
     if args.json:
         print(json.dumps(doc, indent=1, default=str))
         return 0
@@ -505,8 +508,12 @@ def cmd_strategies(args, feed):
         a = r["all"]
         print("  %-14s %+.3fR %4d trades INR %+7.0f  up in %d/%d blocks  %s" % (
             r["family"], a["avg_r"] or 0, a["trades"], a["net"], r["blocks_positive"], r["blocks"], r["rule"]))
+    fwd = (entry or {}).get("forward_of_previous_pick")
+    if fwd:
+        print("Last run's pick, traded forward in the live paper marks since %s: %d trades, INR %+.0f%s" % (
+            fwd["since"], fwd["trades"], fwd["net_inr"], ", %+.3fR a trade" % fwd["avg_r"] if fwd["avg_r"] is not None else ""))
     if not args.no_write:
-        print("Saved %s" % IL.LAB_PATH)
+        print("Saved %s and %s" % (IL.LAB_PATH, IL.HISTORY_PATH))
     return 0
 
 

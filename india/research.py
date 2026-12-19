@@ -21,7 +21,8 @@ class History:
         self.index_days = group_by_day(index_bars or [])
         self.daily = {s: sorted((c.local_timestamp().date(), c.close) for c in b if c.complete)
                       for s, b in daily.items()}
-        self.daily_ohlc = {s: sorted((c.local_timestamp().date(), c.open, c.high, c.low, c.close) for c in b if c.complete)
+        self.daily_ohlc = {s: sorted((c.local_timestamp().date(), c.open, c.high, c.low, c.close, c.volume or 0)
+                                     for c in b if c.complete)
                            for s, b in daily.items()}
         self.sessions = sorted({d for by_day in self.days.values() for d in by_day})
 

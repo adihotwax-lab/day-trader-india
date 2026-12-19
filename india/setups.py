@@ -52,7 +52,7 @@ def minutes(tm: time) -> int:
 
 
 def daily_context(daily: list) -> dict | None:
-    """daily: (date, open, high, low, close) tuples before the session, oldest first."""
+    """daily: (date, open, high, low, close[, volume]) tuples before the session, oldest first."""
     if len(daily) < 21:
         return None
     o, h, l, c = zip(*[(x[1], x[2], x[3], x[4]) for x in daily])
@@ -60,7 +60,8 @@ def daily_context(daily: list) -> dict | None:
     ranges = [h[i] - l[i] for i in range(len(c) - 7, len(c))]
     return {"open": o[-1], "high": h[-1], "low": l[-1], "close": c[-1], "atr14": sum(trs) / 14,
             "sma20": sum(c[-20:]) / 20, "sma50": sum(c[-50:]) / 50 if len(c) >= 50 else None,
-            "nr7": ranges[-1] <= min(ranges), "inside": h[-1] <= h[-2] and l[-1] >= l[-2]}
+            "nr7": ranges[-1] <= min(ranges), "inside": h[-1] <= h[-2] and l[-1] >= l[-2],
+            "avgvol20": (sum(x[5] for x in daily[-20:]) / 20) if len(daily[-1]) > 5 else None}
 
 
 def build_session(symbol: str, day: date, bars: list, daily_before: list, index_bars: list | None,
@@ -138,7 +139,20 @@ def _filters_ok(s: Session, i: int, side: int, filt: str) -> bool:
                 return False
         if f == "volume" and s.v[i] < 1.5 * (sum(s.v[:i + 1]) / (i + 1)):
             return False
+        if f.startswith("inplay"):     # "stocks in play": trading at 2x (inplay3: 3x) its normal daily pace
+            rv = rvol(s, i)
+            if rv is None or rv < (float(f[6:]) if len(f) > 6 else 2.0):
+                return False
     return True
+
+
+def rvol(s: Session, i: int) -> float | None:
+    """Volume so far today against the pace of an average day (20-day average volume)."""
+    avg = s.prev.get("avgvol20")
+    elapsed = s.t[i] + 5 - 555
+    if not avg or elapsed <= 0:
+        return None
+    return sum(s.v[:i + 1]) / (avg * elapsed / 375)
 
 
 def _target(entry: float, stop: float, side: int, r: float) -> float:
@@ -165,8 +179,12 @@ def orb(s, p):
             continue
         if stop_mode == "far":
             stop = lo * (1 - STOP_BUFFER) if side > 0 else hi * (1 + STOP_BUFFER)
+        elif stop_mode == "atr":        # a fixed slice of the daily ATR (Zarattini & Aziz use 10%)
+            stop = s.c[i] - side * p["atr_stop"] * s.prev["atr14"]
         else:
             stop = (hi + lo) / 2
+        if "inplay" in p.get("filter", ""):
+            return side, i, stop, None, rvol(s, i)      # rank the day's candidates by relative volume
         return side, i, stop, None
     return None
 
@@ -298,8 +316,28 @@ def opening_drive(s, p):
     return side, 0, stop, None
 
 
+def first_last(s, p):
+    """Intraday momentum (Gao, Han, Li & Zhou 2018): the first half hour's move, counted from
+    yesterday's close, predicts the session's last stretch. Enter at `at`, out at 15:15."""
+    i0 = next((j for j, m in enumerate(s.t) if m + 5 == 585), None)          # the bar closing 09:45
+    i = next((j for j, m in enumerate(s.t) if m + 5 == minutes(p["at"])), None)
+    if i0 is None or i is None:
+        return None
+    r = s.c[i0] / s.prev["close"] - 1
+    if abs(r) < p["th"]:
+        return None
+    side = 1 if r > 0 else -1
+    if p.get("confirm"):                       # the half hour before entry agrees
+        j = next((j for j, m in enumerate(s.t) if m + 5 == minutes(p["at"]) - 30), None)
+        if j is None or (s.c[i] - s.c[j]) * side <= 0:
+            return None
+    stop = s.c[i] - side * p["atr_stop"] * s.prev["atr14"]
+    return side, i, stop, None, abs(r)
+
+
 FAMILIES = {"orb": orb, "pdhl": pdhl, "gap_fade": gap_fade, "gap_go": gap_go, "vwap_revert": vwap_revert,
-            "vwap_pullback": vwap_pullback, "late_momentum": late_momentum, "opening_drive": opening_drive}
+            "vwap_pullback": vwap_pullback, "late_momentum": late_momentum, "opening_drive": opening_drive,
+            "first_last": first_last}
 
 
 def entry_for(spec: dict, s: Session, capital: float = 100_000.0, risk_pct: float = 0.5,
@@ -308,7 +346,7 @@ def entry_for(spec: dict, s: Session, capital: float = 100_000.0, risk_pct: floa
     hit = FAMILIES[spec["family"]](s, spec)
     if not hit:
         return None
-    side, i, stop, target = hit
+    side, i, stop, target = hit[:4]
     slip = slippage_bps / 10_000
     entry = s.c[i] * (1 + slip * side)
     if (entry - stop) * side <= 0:
@@ -321,7 +359,7 @@ def entry_for(spec: dict, s: Session, capital: float = 100_000.0, risk_pct: floa
     if qty <= 0:
         return None
     return {"side": "LONG" if side > 0 else "SHORT", "i": i, "entry": entry, "stop": stop, "target": target,
-            "qty": qty, "strength": side * (s.c[i] / s.o[0] - 1)}
+            "qty": qty, "strength": hit[4] if len(hit) > 4 and hit[4] is not None else side * (s.c[i] / s.o[0] - 1)}
 
 
 def describe(spec: dict) -> str:
@@ -330,12 +368,14 @@ def describe(spec: dict) -> str:
     filt = {"": "", "none": "", "index": ", NIFTY on the same side of its open", "rs": ", stronger (weaker) than NIFTY",
             "nr7": ", only after a narrow-range or inside day", "trend": ", with the 20-day trend",
             "vwap": ", on the right side of VWAP", "index+vwap": ", NIFTY agrees and on the right side of VWAP",
+            "inplay": ", only stocks in play (2x normal volume)", "inplay3": ", only stocks in play (3x normal volume)",
+            "inplay+index": ", stocks in play with NIFTY agreeing", "inplay+trend": ", stocks in play with the 20-day trend",
             "volume": ", on a volume surge", "counter_index": ", not against a trending NIFTY"}.get(p.get("filter", ""), ", " + p.get("filter", ""))
     tgt = ("target %sR" % p["target_r"]) if p.get("target_r") else "no target, out at 15:15"
     if f == "orb":
-        return "%d-minute opening-range breakout%s%s, by %s, stop %s side, %s" % (
+        return "%d-minute opening-range breakout%s%s, by %s, stop %s, %s" % (
             p["or_min"], " (long only)" if p.get("long_only") else "", filt, p["last_entry"].strftime("%H:%M"),
-            "far" if p.get("stop", "far") == "far" else "middle", tgt)
+            {"far": "far side", "mid": "middle", "atr": "%g daily ATR" % p.get("atr_stop", 0)}[p.get("stop", "far")], tgt)
     if f == "pdhl":
         return "break of yesterday's high or low%s, by %s, stop %.1f daily ATR, %s" % (
             filt, p["last_entry"].strftime("%H:%M"), p["atr_stop"], tgt)
@@ -357,6 +397,9 @@ def describe(spec: dict) -> str:
     if f == "opening_drive":
         return "first 5-minute candle %g+ daily ATR wide, closing near its end: go with it%s, %s" % (
             p["min_range_atr"], filt, tgt)
+    if f == "first_last":
+        return "intraday momentum: %.1f%%+ move by 09:45 from yesterday's close, enter its way at %s%s, out at 15:15, stop %g daily ATR" % (
+            p["th"] * 100, p["at"].strftime("%H:%M"), " if the last half hour agrees" if p.get("confirm") else "", p["atr_stop"])
     return f
 
 

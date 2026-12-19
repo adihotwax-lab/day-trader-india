@@ -58,6 +58,19 @@ def grid() -> list[dict]:
             for filt in ("", "index"):
                 for atr in (0.3, 0.6):
                     g.append({"family": "late_momentum", "at": at, "move": move, "filter": filt, "atr_stop": atr})
+    # "stocks in play" 5-minute ORB (Zarattini & Aziz 2023), ranked by relative volume
+    for stop, atr in (("far", 0), ("atr", 0.1), ("atr", 0.25)):
+        for tr in (2.0, 0):
+            for filt in ("inplay", "inplay3", "inplay+index", "inplay+trend"):
+                sp = {"family": "orb", "or_min": 5, "stop": stop, "target_r": tr, "last_entry": time(10, 30),
+                      "filter": filt}
+                if atr:
+                    sp["atr_stop"] = atr
+                g.append(sp)
+    for th in (0.005, 0.01):
+        for confirm in (0, 1):
+            for atr in (0.3, 0.6):
+                g.append({"family": "first_last", "th": th, "confirm": confirm, "atr_stop": atr, "at": time(14, 45)})
     for mr in (0.15, 0.3):
         for tr in (2.0, 0):
             for filt in ("", "index"):
@@ -224,7 +237,8 @@ def build_sessions(intraday: dict, daily: dict, index_intraday: list, index_dail
     idx_close = sorted((c.local_timestamp().date(), c.close) for c in index_daily or [] if c.complete)
     out = []
     for sym, bars in intraday.items():
-        d = sorted(((c.local_timestamp().date(), c.open, c.high, c.low, c.close) for c in daily.get(sym, []) if c.complete))
+        d = sorted(((c.local_timestamp().date(), c.open, c.high, c.low, c.close, c.volume or 0)
+                    for c in daily.get(sym, []) if c.complete))
         dates = [x[0] for x in d]
         import bisect
         for day, day_bars in group_by_day(bars).items():
@@ -281,3 +295,36 @@ def load_champion(path: str = LAB_PATH) -> dict | None:
         return None
     return {"spec": SU.from_json(ch["spec"]), "rule": ch["rule"], "promoted": bool(ch.get("promoted")),
             "generated": doc.get("generated"), "reason": ch.get("reason")}
+
+
+HISTORY_PATH = "journal/india-lab-history.json"
+
+
+def record_run(lab: dict, journal_doc: dict, path: str = HISTORY_PATH) -> dict:
+    """Append this run to the lab's history, with how the previous run's pick then did in the live
+    paper marks (the only record that is truly forward). Returns the new entry."""
+    import os
+    hist = []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            hist = json.load(fh)
+    since = hist[-1]["run"][:10] if hist else None
+    fwd = None
+    if since:
+        marks = [m for m in journal_doc.get("marks", []) if m["preset"] == "lab" and m["status"] == "closed"
+                 and m["day"] > since and m.get("within_limit")]   # runs happen after the close
+        fwd = {"since": since, "pick": hist[-1]["champion"], "trades": len(marks),
+               "net_inr": round(sum(m["net_inr"] for m in marks), 2),
+               "avg_r": round(sum(m["r_net"] for m in marks) / len(marks), 3) if marks else None}
+    ch = lab["champion"]
+    entry = {"run": lab["generated"], "feed": lab["feed"], "sessions": lab["days"], "span": [lab["from"], lab["to"]],
+             "variants": lab["variants"], "oos": {k: lab["oos"].get(k) for k in ("trades", "net", "avg_r", "avg_r_gross")},
+             "champion": ch["rule"], "spec": ch["spec"], "promoted": ch["promoted"],
+             "families": {r["family"]: r["all"]["avg_r"] for r in ch["best_by_family"]},
+             "forward_of_previous_pick": fwd}
+    hist.append(entry)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(hist, fh, indent=1, default=str)
+    os.replace(path + ".tmp", path)
+    return entry

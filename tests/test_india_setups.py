@@ -185,5 +185,72 @@ class JournalLabPreset(unittest.TestCase):
         self.assertGreater(settled[0]["net_inr"], 0)
 
 
+class NewFamilies(unittest.TestCase):
+    def test_stocks_in_play_filter_reads_relative_volume(self):
+        prev = [x + (2000.0,) for x in daily_before()]               # 2000 shares a normal day
+        hot = session(breakout_day(), prev=prev)
+        spec = {"family": "orb", "or_min": 5, "stop": "far", "target_r": 2.0, "last_entry": time(10, 30),
+                "filter": "inplay"}
+        self.assertIsNotNone(SU.entry_for(spec, hot))                # 1000 a bar is far above pace...
+        self.assertGreater(SU.rvol(hot, 1), 2)
+        busy = SU.build_session("X", DAY, intraday(breakout_day()), [x[:5] + (10_000_000.0,) for x in prev],
+                                None, None)
+        self.assertLess(SU.rvol(busy, 1), 1)                         # ...unless the stock is huge
+        self.assertIsNone(SU.entry_for(spec, busy))
+
+    def test_in_play_orb_ranks_by_relative_volume(self):
+        prev = [x + (2000.0,) for x in daily_before()]
+        path = [(100, 100.5, 99.5, 100.1)] + breakout_day()[3:]
+        s = session(path, prev=prev)
+        spec = {"family": "orb", "or_min": 5, "stop": "atr", "atr_stop": 0.1, "target_r": 0,
+                "last_entry": time(10, 30), "filter": "inplay"}
+        e = SU.entry_for(spec, s)
+        self.assertEqual(e["side"], "LONG")
+        self.assertAlmostEqual(e["strength"], SU.rvol(s, e["i"]))
+        self.assertAlmostEqual(e["entry"] - e["stop"], 0.1 * s.prev["atr14"], delta=0.05)
+
+    def test_first_last_follows_the_first_half_hour(self):
+        path = [(101, 101.5, 100.8, 101.2)] * 6 + flat_bars(66, 101.5)   # up 1.2% by 09:45, holds
+        s = session(path)
+        e = SU.entry_for({"family": "first_last", "th": 0.005, "confirm": 0, "atr_stop": 0.3,
+                          "at": time(14, 45)}, s)
+        self.assertEqual((e["side"], s.t[e["i"]] + 5), ("LONG", 14 * 60 + 45))
+        self.assertIsNone(SU.entry_for({"family": "first_last", "th": 0.02, "confirm": 0, "atr_stop": 0.3,
+                                        "at": time(14, 45)}, s))
+
+
+class LabHistory(unittest.TestCase):
+    def test_history_scores_the_previous_pick_forward(self):
+        lab = {"generated": "2026-12-18T15:44+05:30", "feed": "kite", "days": 42, "from": "a", "to": "b",
+               "variants": 1, "oos": {"trades": 1, "net": 1.0, "avg_r": 0.1},
+               "champion": {"rule": "R", "spec": {}, "promoted": False, "best_by_family": []}}
+        marks = [{"preset": "lab", "status": "closed", "day": d, "within_limit": True, "net_inr": n, "r_net": n / 500}
+                 for d, n in (("2026-12-18", 999), ("2026-12-21", 100), ("2026-12-22", -300))]
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "h.json")
+            self.assertIsNone(IL.record_run(lab, {"marks": marks}, path)["forward_of_previous_pick"])
+            lab2 = dict(lab, generated="2026-12-25T15:44+05:30")
+            fwd = IL.record_run(lab2, {"marks": marks}, path)["forward_of_previous_pick"]
+            self.assertEqual((fwd["trades"], fwd["net_inr"], fwd["pick"]), (2, -200, "R"))   # the 18th was before the run
+
+
+class RotationBuffer(unittest.TestCase):
+    def test_buffer_keeps_a_holding_that_slips_a_little(self):
+        from india import lab as L
+        base = datetime(2024, 1, 1, 9, 15, tzinfo=IST)
+        def bars(slope, late=None):
+            px, out = 100.0, []
+            for i in range(420):
+                px *= 1 + (late if late is not None and i > 330 else slope)
+                out.append(Candle(base + timedelta(days=i), px, px * 1.001, px * 0.999, px, 1000, True))
+            return out
+        hist = {"A": bars(0.004, late=0.0028), "B": bars(0.003), "C": bars(0.0025), "D": bars(-0.001)}
+        d0, d1 = hist["A"][300].local_timestamp().date(), hist["A"][-1].local_timestamp().date()
+        plain = L.evaluate("rotation", hist, d0, d1, 100_000, {"k": 1, "lb": 63, "every": 21})
+        buffered = L.evaluate("rotation", hist, d0, d1, 100_000, {"k": 1, "lb": 63, "every": 21, "buffer": 2})
+        self.assertGreater(plain.trades, buffered.trades)            # A slips to 2nd: plain swaps, buffered keeps
+        self.assertIn("top 2", L.describe("rotation", {"k": 1, "lb": 63, "every": 21, "buffer": 2, "skip": 21}))
+
+
 if __name__ == "__main__":
     unittest.main()

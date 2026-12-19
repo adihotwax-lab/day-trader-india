@@ -103,7 +103,7 @@ signal).
 ## Intraday strategy lab (champion and challenger)
 
 `strategies` tests the well-known intraday setups on NIFTY 50 5-minute bars,
-212 settings in all (`india/setups.py`, `india/intraday_lab.py`):
+244 settings in all (`india/setups.py`, `india/intraday_lab.py`):
 
 - opening-range breakout, 15 or 30 minutes, with filters: NIFTY agrees,
   relative strength, after a narrow-range or inside day, 20-day trend, VWAP;
@@ -111,7 +111,11 @@ signal).
 - gap fade, and gap-and-go;
 - VWAP stretch reversion, and VWAP pullback on a trend day;
 - afternoon momentum into the close;
-- opening drive.
+- opening drive;
+- "stocks in play" 5-minute ORB (Zarattini & Aziz 2023): only stocks trading at 2x+ their
+  normal volume pace, ranked by relative volume;
+- intraday momentum (Gao et al. 2018): the move by 09:45 from yesterday's close, entered its
+  way at 14:45, out at 15:15.
 
 Every trade pays MIS charges plus 2 bps slippage. The account is capped at
 5 trades a day, each risking INR 500 of INR 1 lakh.
@@ -130,7 +134,7 @@ How the champion is judged:
   marked.
 - History: Yahoo serves 60 days of 5-minute bars. The Railway backend pages
   Kite in 90-day windows for up to 400 days, once the backend on `main` has
-  that change. Until then it falls back to 60 days.
+  that change (deployed 19 Dec 2026). It falls back to 60 days if the backend refuses.
 
 Findings, Dec 2026 (60 sessions, Kite and Yahoo agree):
 
@@ -139,12 +143,28 @@ Findings, Dec 2026 (60 sessions, Kite and Yahoo agree):
 - In-sample, gap fades (1.5%+ gaps) and trend-filtered ORB were the least bad.
   VWAP reversion and yesterday's high/low breaks were the worst.
 - Treat any single month's winner as noise until it passes the gate.
+- Stocks-in-play ORB with NIFTY agreeing was the first family positive *before*
+  charges (+0.07 to +0.10R gross); about break-even after them. Tight 0.1-ATR stops
+  lose to charges. Waiting on 13 months of data to judge it.
+
+The learning loop: each `strategies` run appends to `journal/india-lab-history.json`
+what it picked and how the previous run's pick then did in the live paper marks
+(after the run, within the 5-a-day limit). That forward record is the real test of
+the selection process; in-sample tables are not.
 
 Daily-bar families added to `portfolio lab` in the same upgrade: Supertrend,
 MACD, Bollinger reversion, 52-week-high breakout, NR7 breakout, Minervini trend
 template, and risk-adjusted momentum rotation. On holdings and NIFTY 50
 (2022-26), none beat buy-and-hold. The walk-forward pick tied hold on holdings
 and lost to it on NIFTY 50. MACD and Bollinger lost after charges.
+
+Momentum rotation, 10 years of NIFTY 50 daily bars (Yahoo, 2018-26): reset each year
+to INR 1 lakh, every diversified 12-1 momentum setting (10-15 stocks, skip the latest
+month, keep a holding while it ranks in the top 2k) beat equal-weight holding. But as
+one continuous portfolio, holding made +240% and only 7 of 39 momentum settings beat
+it, with deeper drawdowns. Picking the best rule each year made +122% against +179%
+for holding. Not promoted. Both use today's NIFTY 50 members, which flatters
+momentum and holding alike (survivorship).
 
 ## Holdings: strategy lab and trend guard
 

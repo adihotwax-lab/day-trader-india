@@ -305,6 +305,8 @@ def describe(name, p):
         p.setdefault("score", "ret")
         return ("every {every} sessions, hold the {k} strongest by " +
                 ("{lb}-day return" if p["score"] == "ret" else "risk-adjusted 6- and 12-month momentum (like NSE's momentum indices)") +
+                (", skipping the latest month" if p.get("skip") else "") +
+                (", keeping a holding while it stays in the top {buffer}" if p.get("buffer") else "") +
                 " (only those above their 200-day average and up over the period)").format(**p)
     if name == "trend":
         p["band"] = " (2% band to avoid whipsaws)" if p.get("band") else ""
@@ -443,6 +445,7 @@ def run_rotation(hist: dict, d0: date, d1: date, capital: float, params: dict) -
                 if i is None or i < max(lb, 200):
                     continue
                 c = [x.close for x in b]
+                sk = params.get("skip", 0)          # 12-1 momentum: ignore the latest month's move
                 if c[i] > sma(c, 200, i):
                     if params.get("score", "ret") == "riskadj":
                         if i < 252:
@@ -450,14 +453,20 @@ def run_rotation(hist: dict, d0: date, d1: date, capital: float, params: dict) -
                         rets = [c[j] / c[j - 1] - 1 for j in range(i - 251, i + 1)]
                         m = sum(rets) / len(rets)
                         vol = (sum((r - m) ** 2 for r in rets) / len(rets)) ** 0.5 * 252 ** 0.5 or 1
-                        r6, r12 = c[i] / c[i - 126] - 1, c[i] / c[i - 252] - 1
+                        r6, r12 = c[i - sk] / c[i - 126] - 1, c[i - sk] / c[i - 252] - 1
                         if r6 <= 0 and r12 <= 0:
                             continue
                         scores.append(((r6 / vol + r12 / vol) / 2, s))
                     else:
-                        scores.append((c[i] / c[i - lb] - 1, s))
+                        scores.append((c[i - sk] / c[i - lb] - 1, s))
             scores.sort(reverse=True)
-            pending = [s for r, s in scores[:k] if r > 0]
+            ranked = [s for r, s in scores if r > 0]
+            buf = params.get("buffer", 0)            # keep a holding while it ranks in the top `buffer`
+            if buf:
+                keep = [s for s in held if s in ranked[:buf]]
+                pending = keep + [s for s in ranked if s not in keep][:max(0, k - len(keep))]
+            else:
+                pending = ranked[:k]
         value = cash
         for s, (q, ev) in held.items():
             i = pos[s].get(d)
@@ -476,7 +485,10 @@ def run_rotation(hist: dict, d0: date, d1: date, capital: float, params: dict) -
 
 
 ROTATION_GRID = ([{"k": k, "lb": lb, "every": e} for k in (3, 5) for lb in (63, 126) for e in (21,)]
-                 + [{"k": k, "lb": 252, "every": 21, "score": "riskadj"} for k in (5, 10)])
+                 + [{"k": k, "lb": 252, "every": 21, "score": "riskadj"} for k in (5, 10)]
+                 # diversified 12-1 momentum with a rank buffer (how momentum indices are built)
+                 + [{"k": k, "lb": lb, "every": 21, "skip": 21, "buffer": 2 * k} for k in (10, 15) for lb in (126, 252)]
+                 + [{"k": k, "lb": 252, "every": 21, "score": "riskadj", "skip": 21, "buffer": 2 * k} for k in (10, 15)])
 
 
 def evaluate(name, hist, d0, d1, capital, params):
