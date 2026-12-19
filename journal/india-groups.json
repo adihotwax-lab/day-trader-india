@@ -1,0 +1,1271 @@
+{
+ "since": "2022-12-18",
+ "until": "2026-12-18",
+ "stocks": {
+  "ADANIENT": {
+   "group": "neutral",
+   "news_active": true,
+   "character": {
+    "vol_pct": 50.4,
+    "ac1": 0.095,
+    "vr10": 0.92,
+    "beta": 1.82,
+    "style": "neutral"
+   },
+   "shocks_per_year": 8.3,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -55.2,
+   "rule_dd_pct": 55.9,
+   "hold_ret_pct": -41.1,
+   "hold_dd_pct": 70.2
+  },
+  "ADANIPORTS": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 36.9,
+    "ac1": -0.053,
+    "vr10": 0.89,
+    "beta": 1.59,
+    "style": "reverting"
+   },
+   "shocks_per_year": 5.8,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 1.1,
+   "rule_dd_pct": 17.7,
+   "hold_ret_pct": 103.3,
+   "hold_dd_pct": 47.9
+  },
+  "APOLLOHOSP": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 21.7,
+    "ac1": -0.009,
+    "vr10": 0.9,
+    "beta": 0.57,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.0,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 39.5,
+   "rule_dd_pct": 24.0,
+   "hold_ret_pct": 104.2,
+   "hold_dd_pct": 18.2
+  },
+  "ASIANPAINT": {
+   "group": "trending",
+   "news_active": false,
+   "character": {
+    "vol_pct": 20.7,
+    "ac1": 0.056,
+    "vr10": 1.2,
+    "beta": 0.72,
+    "style": "trending"
+   },
+   "shocks_per_year": 4.3,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "buy a close above the 55-day high in an uptrend, sell a close below the 20-day low",
+   "family": "breakout_up",
+   "params": {
+    "entry": 55,
+    "exit": 20
+   },
+   "rule_ret_pct": -10.6,
+   "rule_dd_pct": 20.8,
+   "hold_ret_pct": -17.3,
+   "hold_dd_pct": 39.6
+  },
+  "AXISBANK": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 22.9,
+    "ac1": -0.068,
+    "vr10": 0.97,
+    "beta": 1.11,
+    "style": "neutral"
+   },
+   "shocks_per_year": 3.8,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 18.4,
+   "rule_dd_pct": 23.5,
+   "hold_ret_pct": 48.4,
+   "hold_dd_pct": 27.9
+  },
+  "BAJAJ-AUTO": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 24.8,
+    "ac1": 0.009,
+    "vr10": 1.06,
+    "beta": 0.82,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.3,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 117.1,
+   "rule_dd_pct": 26.7,
+   "hold_ret_pct": 181.3,
+   "hold_dd_pct": 42.1
+  },
+  "BAJFINANCE": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 27.3,
+    "ac1": -0.043,
+    "vr10": 0.96,
+    "beta": 1.23,
+    "style": "neutral"
+   },
+   "shocks_per_year": 5.8,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 4.6,
+   "rule_dd_pct": 32.1,
+   "hold_ret_pct": 63.3,
+   "hold_dd_pct": 26.7
+  },
+  "BAJAJFINSV": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 23.7,
+    "ac1": 0.008,
+    "vr10": 1.0,
+    "beta": 1.16,
+    "style": "neutral"
+   },
+   "shocks_per_year": 3.0,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -24.6,
+   "rule_dd_pct": 26.1,
+   "hold_ret_pct": 14.6,
+   "hold_dd_pct": 24.8
+  },
+  "BEL": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 30.6,
+    "ac1": -0.011,
+    "vr10": 1.02,
+    "beta": 1.2,
+    "style": "neutral"
+   },
+   "shocks_per_year": 5.5,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 160.7,
+   "rule_dd_pct": 27.0,
+   "hold_ret_pct": 315.9,
+   "hold_dd_pct": 27.1
+  },
+  "BHARTIARTL": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 20.9,
+    "ac1": -0.043,
+    "vr10": 0.8,
+    "beta": 0.82,
+    "style": "reverting"
+   },
+   "shocks_per_year": 3.0,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 10.4,
+   "rule_dd_pct": 4.7,
+   "hold_ret_pct": 138.3,
+   "hold_dd_pct": 19.5
+  },
+  "CIPLA": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 22.4,
+    "ac1": -0.041,
+    "vr10": 0.89,
+    "beta": 0.51,
+    "style": "reverting"
+   },
+   "shocks_per_year": 5.3,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": -12.6,
+   "rule_dd_pct": 13.2,
+   "hold_ret_pct": 44.9,
+   "hold_dd_pct": 29.0
+  },
+  "COALINDIA": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 25.9,
+    "ac1": -0.052,
+    "vr10": 0.84,
+    "beta": 0.83,
+    "style": "reverting"
+   },
+   "shocks_per_year": 3.8,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": -5.6,
+   "rule_dd_pct": 11.1,
+   "hold_ret_pct": 70.9,
+   "hold_dd_pct": 34.4
+  },
+  "DRREDDY": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 21.3,
+    "ac1": 0.032,
+    "vr10": 1.05,
+    "beta": 0.49,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.3,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -7.6,
+   "rule_dd_pct": 40.5,
+   "hold_ret_pct": 59.1,
+   "hold_dd_pct": 23.0
+  },
+  "EICHERMOT": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 25.0,
+    "ac1": 0.006,
+    "vr10": 0.9,
+    "beta": 1.03,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.8,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 77.2,
+   "rule_dd_pct": 20.3,
+   "hold_ret_pct": 144.5,
+   "hold_dd_pct": 19.4
+  },
+  "ETERNAL": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 38.1,
+    "ac1": 0.024,
+    "vr10": 0.87,
+    "beta": 1.19,
+    "style": "reverting"
+   },
+   "shocks_per_year": 4.0,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 2.3,
+   "rule_dd_pct": 29.7,
+   "hold_ret_pct": 560.1,
+   "hold_dd_pct": 39.1
+  },
+  "GRASIM": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 21.8,
+    "ac1": -0.056,
+    "vr10": 0.79,
+    "beta": 1.04,
+    "style": "reverting"
+   },
+   "shocks_per_year": 2.0,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 4.7,
+   "rule_dd_pct": 9.4,
+   "hold_ret_pct": 77.3,
+   "hold_dd_pct": 19.3
+  },
+  "HCLTECH": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 25.7,
+    "ac1": 0.014,
+    "vr10": 1.09,
+    "beta": 0.85,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.8,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 44.0,
+   "rule_dd_pct": 24.9,
+   "hold_ret_pct": 40.6,
+   "hold_dd_pct": 48.1
+  },
+  "HDFCBANK": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 20.1,
+    "ac1": -0.014,
+    "vr10": 1.1,
+    "beta": 1.09,
+    "style": "neutral"
+   },
+   "shocks_per_year": 1.3,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 10.7,
+   "rule_dd_pct": 21.0,
+   "hold_ret_pct": 8.1,
+   "hold_dd_pct": 32.8
+  },
+  "HDFCLIFE": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 24.5,
+    "ac1": 0.006,
+    "vr10": 0.94,
+    "beta": 0.83,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.0,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -7.9,
+   "rule_dd_pct": 19.3,
+   "hold_ret_pct": 2.3,
+   "hold_dd_pct": 36.9
+  },
+  "HINDALCO": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 28.7,
+    "ac1": -0.016,
+    "vr10": 0.94,
+    "beta": 1.08,
+    "style": "neutral"
+   },
+   "shocks_per_year": 3.5,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 17.7,
+   "rule_dd_pct": 35.6,
+   "hold_ret_pct": 101.9,
+   "hold_dd_pct": 26.2
+  },
+  "HINDUNILVR": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 19.8,
+    "ac1": -0.076,
+    "vr10": 0.88,
+    "beta": 0.54,
+    "style": "reverting"
+   },
+   "shocks_per_year": 3.8,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": -8.5,
+   "rule_dd_pct": 8.5,
+   "hold_ret_pct": -19.1,
+   "hold_dd_pct": 39.2
+  },
+  "ICICIBANK": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 19.1,
+    "ac1": -0.047,
+    "vr10": 0.99,
+    "beta": 0.97,
+    "style": "neutral"
+   },
+   "shocks_per_year": 1.8,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 38.7,
+   "rule_dd_pct": 19.9,
+   "hold_ret_pct": 80.3,
+   "hold_dd_pct": 19.0
+  },
+  "INDIGO": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 29.3,
+    "ac1": -0.032,
+    "vr10": 0.97,
+    "beta": 1.16,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.8,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 63.6,
+   "rule_dd_pct": 36.3,
+   "hold_ret_pct": 173.8,
+   "hold_dd_pct": 35.9
+  },
+  "INFY": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 26.4,
+    "ac1": 0.023,
+    "vr10": 0.96,
+    "beta": 0.91,
+    "style": "neutral"
+   },
+   "shocks_per_year": 5.0,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -23.6,
+   "rule_dd_pct": 27.1,
+   "hold_ret_pct": -26.6,
+   "hold_dd_pct": 50.4
+  },
+  "ITC": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 19.4,
+    "ac1": -0.073,
+    "vr10": 1.01,
+    "beta": 0.67,
+    "style": "neutral"
+   },
+   "shocks_per_year": 3.0,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 25.8,
+   "rule_dd_pct": 17.6,
+   "hold_ret_pct": -6.9,
+   "hold_dd_pct": 49.3
+  },
+  "JIOFIN": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 32.2,
+    "ac1": 0.005,
+    "vr10": 0.87,
+    "beta": 1.36,
+    "style": "reverting"
+   },
+   "shocks_per_year": 3.6,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 2.3,
+   "rule_dd_pct": 9.8,
+   "hold_ret_pct": -11.2,
+   "hold_dd_pct": 48.2
+  },
+  "JSWSTEEL": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 24.3,
+    "ac1": -0.099,
+    "vr10": 0.72,
+    "beta": 1.17,
+    "style": "reverting"
+   },
+   "shocks_per_year": 2.3,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 17.9,
+   "rule_dd_pct": 9.7,
+   "hold_ret_pct": 76.6,
+   "hold_dd_pct": 15.0
+  },
+  "KOTAKBANK": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 21.6,
+    "ac1": -0.063,
+    "vr10": 0.84,
+    "beta": 0.92,
+    "style": "reverting"
+   },
+   "shocks_per_year": 3.3,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 6.7,
+   "rule_dd_pct": 3.5,
+   "hold_ret_pct": 40.4,
+   "hold_dd_pct": 23.1
+  },
+  "LT": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 24.1,
+    "ac1": -0.013,
+    "vr10": 1.0,
+    "beta": 1.24,
+    "style": "neutral"
+   },
+   "shocks_per_year": 5.5,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 34.8,
+   "rule_dd_pct": 29.1,
+   "hold_ret_pct": 96.5,
+   "hold_dd_pct": 24.1
+  },
+  "M&M": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 27.8,
+    "ac1": 0.003,
+    "vr10": 1.08,
+    "beta": 1.3,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.5,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 99.7,
+   "rule_dd_pct": 19.3,
+   "hold_ret_pct": 167.4,
+   "hold_dd_pct": 27.6
+  },
+  "MARUTI": {
+   "group": "trending",
+   "news_active": false,
+   "character": {
+    "vol_pct": 21.8,
+    "ac1": 0.058,
+    "vr10": 1.11,
+    "beta": 0.88,
+    "style": "trending"
+   },
+   "shocks_per_year": 4.3,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "buy a close above the 55-day high in an uptrend, sell a close below the 20-day low",
+   "family": "breakout_up",
+   "params": {
+    "entry": 55,
+    "exit": 20
+   },
+   "rule_ret_pct": 12.1,
+   "rule_dd_pct": 14.1,
+   "hold_ret_pct": 54.9,
+   "hold_dd_pct": 34.4
+  },
+  "MAXHEALTH": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 33.5,
+    "ac1": 0.028,
+    "vr10": 1.01,
+    "beta": 0.65,
+    "style": "neutral"
+   },
+   "shocks_per_year": 3.3,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 126.2,
+   "rule_dd_pct": 33.2,
+   "hold_ret_pct": 166.0,
+   "hold_dd_pct": 37.4
+  },
+  "NESTLEIND": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 20.0,
+    "ac1": -0.032,
+    "vr10": 1.03,
+    "beta": 0.52,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.5,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 4.0,
+   "rule_dd_pct": 23.5,
+   "hold_ret_pct": 29.1,
+   "hold_dd_pct": 24.2
+  },
+  "NTPC": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 24.2,
+    "ac1": -0.075,
+    "vr10": 0.85,
+    "beta": 1.0,
+    "style": "reverting"
+   },
+   "shocks_per_year": 2.0,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 19.9,
+   "rule_dd_pct": 11.1,
+   "hold_ret_pct": 88.2,
+   "hold_dd_pct": 32.7
+  },
+  "ONGC": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 27.3,
+    "ac1": -0.055,
+    "vr10": 0.8,
+    "beta": 0.86,
+    "style": "reverting"
+   },
+   "shocks_per_year": 5.0,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 10.3,
+   "rule_dd_pct": 11.7,
+   "hold_ret_pct": 49.0,
+   "hold_dd_pct": 37.2
+  },
+  "POWERGRID": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 24.7,
+    "ac1": -0.069,
+    "vr10": 0.77,
+    "beta": 0.86,
+    "style": "reverting"
+   },
+   "shocks_per_year": 3.3,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 15.0,
+   "rule_dd_pct": 4.4,
+   "hold_ret_pct": 62.1,
+   "hold_dd_pct": 33.0
+  },
+  "RELIANCE": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 21.4,
+    "ac1": -0.002,
+    "vr10": 0.92,
+    "beta": 1.12,
+    "style": "neutral"
+   },
+   "shocks_per_year": 2.5,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -2.6,
+   "rule_dd_pct": 23.3,
+   "hold_ret_pct": 4.4,
+   "hold_dd_pct": 27.5
+  },
+  "SBILIFE": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 22.1,
+    "ac1": -0.054,
+    "vr10": 0.91,
+    "beta": 0.83,
+    "style": "neutral"
+   },
+   "shocks_per_year": 3.5,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -0.1,
+   "rule_dd_pct": 22.2,
+   "hold_ret_pct": 43.6,
+   "hold_dd_pct": 28.1
+  },
+  "SBIN": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 24.0,
+    "ac1": -0.063,
+    "vr10": 1.0,
+    "beta": 1.19,
+    "style": "neutral"
+   },
+   "shocks_per_year": 3.5,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 0.8,
+   "rule_dd_pct": 33.3,
+   "hold_ret_pct": 83.9,
+   "hold_dd_pct": 23.9
+  },
+  "SHRIRAMFIN": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 34.4,
+    "ac1": -0.035,
+    "vr10": 0.9,
+    "beta": 1.56,
+    "style": "reverting"
+   },
+   "shocks_per_year": 5.3,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 9.2,
+   "rule_dd_pct": 14.9,
+   "hold_ret_pct": 223.8,
+   "hold_dd_pct": 29.5
+  },
+  "SUNPHARMA": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 19.1,
+    "ac1": -0.075,
+    "vr10": 0.98,
+    "beta": 0.52,
+    "style": "neutral"
+   },
+   "shocks_per_year": 2.8,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 44.3,
+   "rule_dd_pct": 32.5,
+   "hold_ret_pct": 119.4,
+   "hold_dd_pct": 19.8
+  },
+  "TATACONSUM": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 22.6,
+    "ac1": -0.081,
+    "vr10": 0.89,
+    "beta": 0.66,
+    "style": "reverting"
+   },
+   "shocks_per_year": 4.8,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 5.5,
+   "rule_dd_pct": 6.3,
+   "hold_ret_pct": 43.9,
+   "hold_dd_pct": 29.4
+  },
+  "TATASTEEL": {
+   "group": "reverting",
+   "news_active": false,
+   "character": {
+    "vol_pct": 27.3,
+    "ac1": 0.001,
+    "vr10": 0.89,
+    "beta": 1.26,
+    "style": "reverting"
+   },
+   "shocks_per_year": 5.8,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days",
+   "family": "boll",
+   "params": {
+    "k": 2.0,
+    "max_days": 10
+   },
+   "rule_ret_pct": 0.4,
+   "rule_dd_pct": 13.3,
+   "hold_ret_pct": 46.6,
+   "hold_dd_pct": 32.9
+  },
+  "TCS": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 23.3,
+    "ac1": -0.002,
+    "vr10": 1.03,
+    "beta": 0.78,
+    "style": "neutral"
+   },
+   "shocks_per_year": 3.8,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -7.0,
+   "rule_dd_pct": 31.0,
+   "hold_ret_pct": -20.5,
+   "hold_dd_pct": 56.2
+  },
+  "TECHM": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 26.7,
+    "ac1": 0.01,
+    "vr10": 1.01,
+    "beta": 0.85,
+    "style": "neutral"
+   },
+   "shocks_per_year": 5.0,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 13.5,
+   "rule_dd_pct": 33.7,
+   "hold_ret_pct": 87.4,
+   "hold_dd_pct": 29.1
+  },
+  "TITAN": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 22.0,
+    "ac1": -0.017,
+    "vr10": 1.07,
+    "beta": 0.8,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.0,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 13.6,
+   "rule_dd_pct": 33.1,
+   "hold_ret_pct": 83.6,
+   "hold_dd_pct": 22.5
+  },
+  "TMPV": {
+   "group": "neutral",
+   "news_active": true,
+   "character": {
+    "vol_pct": 35.7,
+    "ac1": 0.05,
+    "vr10": 1.09,
+    "beta": 1.23,
+    "style": "neutral"
+   },
+   "shocks_per_year": 6.0,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -5.9,
+   "rule_dd_pct": 59.1,
+   "hold_ret_pct": -38.5,
+   "hold_dd_pct": 78.2
+  },
+  "TRENT": {
+   "group": "trending",
+   "news_active": false,
+   "character": {
+    "vol_pct": 38.9,
+    "ac1": 0.016,
+    "vr10": 1.13,
+    "beta": 1.14,
+    "style": "trending"
+   },
+   "shocks_per_year": 5.3,
+   "shock_reaction": "continue",
+   "headlines": null,
+   "watch_rule": "buy a close above the 55-day high in an uptrend, sell a close below the 20-day low",
+   "family": "breakout_up",
+   "params": {
+    "entry": 55,
+    "exit": 20
+   },
+   "rule_ret_pct": 208.7,
+   "rule_dd_pct": 20.3,
+   "hold_ret_pct": 124.4,
+   "hold_dd_pct": 73.2
+  },
+  "ULTRACEMCO": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 22.0,
+    "ac1": -0.037,
+    "vr10": 0.92,
+    "beta": 1.07,
+    "style": "neutral"
+   },
+   "shocks_per_year": 2.8,
+   "shock_reaction": "mixed",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": 21.0,
+   "rule_dd_pct": 30.1,
+   "hold_ret_pct": 70.4,
+   "hold_dd_pct": 20.5
+  },
+  "WIPRO": {
+   "group": "neutral",
+   "news_active": false,
+   "character": {
+    "vol_pct": 25.5,
+    "ac1": 0.021,
+    "vr10": 0.99,
+    "beta": 0.94,
+    "style": "neutral"
+   },
+   "shocks_per_year": 4.0,
+   "shock_reaction": "fade",
+   "headlines": null,
+   "watch_rule": "hold while above the 200-day average (2% band), step aside below it",
+   "family": "trend",
+   "params": {
+    "n": 200,
+    "band": 0.02
+   },
+   "rule_ret_pct": -10.5,
+   "rule_dd_pct": 31.2,
+   "hold_ret_pct": -3.5,
+   "hold_dd_pct": 51.0
+  }
+ },
+ "groups": {
+  "neutral": [
+   "ADANIENT",
+   "APOLLOHOSP",
+   "AXISBANK",
+   "BAJAJ-AUTO",
+   "BAJAJFINSV",
+   "BAJFINANCE",
+   "BEL",
+   "DRREDDY",
+   "EICHERMOT",
+   "HCLTECH",
+   "HDFCBANK",
+   "HDFCLIFE",
+   "HINDALCO",
+   "ICICIBANK",
+   "INDIGO",
+   "INFY",
+   "ITC",
+   "LT",
+   "M&M",
+   "MAXHEALTH",
+   "NESTLEIND",
+   "RELIANCE",
+   "SBILIFE",
+   "SBIN",
+   "SUNPHARMA",
+   "TCS",
+   "TECHM",
+   "TITAN",
+   "TMPV",
+   "ULTRACEMCO",
+   "WIPRO"
+  ],
+  "reverting": [
+   "ADANIPORTS",
+   "BHARTIARTL",
+   "CIPLA",
+   "COALINDIA",
+   "ETERNAL",
+   "GRASIM",
+   "HINDUNILVR",
+   "JIOFIN",
+   "JSWSTEEL",
+   "KOTAKBANK",
+   "NTPC",
+   "ONGC",
+   "POWERGRID",
+   "SHRIRAMFIN",
+   "TATACONSUM",
+   "TATASTEEL"
+  ],
+  "trending": [
+   "ASIANPAINT",
+   "MARUTI",
+   "TRENT"
+  ]
+ },
+ "news_active": [
+  "ADANIENT",
+  "TMPV"
+ ],
+ "generated": "2026-12-19T13:37+05:30",
+ "feed": "yahoo",
+ "failed": {}
+}

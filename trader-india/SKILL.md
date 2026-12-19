@@ -36,6 +36,7 @@ python3 "${CLAUDE_SKILL_DIR}/nse.py" orb --date 2026-12-11 --at 10:00
 python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --days 60             # the same rule over ~60 sessions
 python3 "${CLAUDE_SKILL_DIR}/nse.py" backtest --stop far --target-r 2 --no-entries-after 10:00
 python3 "${CLAUDE_SKILL_DIR}/nse.py" news --hours 48 --log             # headlines scored good/bad, logged daily
+python3 "${CLAUDE_SKILL_DIR}/nse.py" groups --with-news             # group stocks by character and news activity
 python3 "${CLAUDE_SKILL_DIR}/nse.py" orb --record                   # simulated fills -> data/paper_ledger.sqlite3
 python3 "${CLAUDE_SKILL_DIR}/nse.py" research                       # walk-forward: pick on old days, score on new ones
 python3 "${CLAUDE_SKILL_DIR}/nse.py" journal mark                   # during the session (10:05 IST): mark today's setups
@@ -165,6 +166,39 @@ one continuous portfolio, holding made +240% and only 7 of 39 momentum settings 
 it, with deeper drawdowns. Picking the best rule each year made +122% against +179%
 for holding. Not promoted. Both use today's NIFTY 50 members, which flatters
 momentum and holding alike (survivorship).
+
+## Stock groups (character and news activity)
+
+`groups` (`india/profile.py`) profiles each stock over the last 4 years:
+
+- **Character:** yearly volatility, beta to NIFTY 50, and the 10-day variance ratio.
+  Above 1.1 the stock is *trending* (moves continue); below 0.9 it is *reverting*.
+- **Shock days:** a 3%+ move on 2x volume, as a stand-in for news days.
+
+Each stock goes into a group with a paper "watch" rule:
+
+| group | watch rule |
+| --- | --- |
+| trending | buy a close above the 55-day high in an uptrend, sell a close below the 20-day low |
+| reverting | buy a close below the lower 2-SD Bollinger band above the 200-day average, sell at the middle band or after 10 days |
+| neutral | hold while above the 200-day average (2% band) |
+
+News-active stocks have 6+ shock days a year, or 15+ headlines a week with `--with-news`.
+
+Writes `journal/india-groups.json` (universe) and `portfolio/groups.json` (holdings,
+never committed). The `portfolio check --final` run adds `GROUP` lines when a holding's
+group rule fires. Those are virtual trades; the user's own holding is their call.
+
+Why groups are built on character and not on "each stock's best strategy" (Dec 2026,
+61 stocks, chosen on 2018-22 and checked on 2023-26):
+
+- Each stock's best family on the train years ranked 4.8 of 10 on the test years. Random
+  would rank about 5.5. Per-stock picks made +56% against +89% for holding.
+- Character carried over: correlation 0.46 between the two periods. Trend rules beat
+  reversion rules by 85 points on trenders against 52 on reverters.
+- How a stock reacted to past shocks did not carry over (17 of 34, a coin flip).
+- On 2023-26 holding beat every group's rule on return. The rules mostly cut the
+  drawdown. Treat groups as a way to watch, not as an edge.
 
 ## News factor
 

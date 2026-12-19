@@ -479,6 +479,70 @@ def cmd_journal(args, feed):
     return 0
 
 
+# ------------------------------------------------------------------ stock groups
+
+def cmd_groups(args, feed):
+    """Profile the universe and your holdings by character and news activity; group them; watch rules."""
+    from datetime import date as _date
+    from india import lab as L
+    from india import profile as PR
+    from india import portfolio as P
+    from india.research import INDEX
+    from india.universe import NAMES
+    symbols = load_symbols(args.symbols, args.universe_file)
+    prep = lambda b: L.clean(sorted([x for x in b if x.complete], key=lambda x: x.local_timestamp()))
+    data, failed = fetch_all(feed, symbols + [INDEX], "1d", 1500)
+    idx = prep(data.pop(INDEX, []))
+    hist = {s_: prep(b) for s_, b in data.items()}
+    holdings, hold_hist = [], {}
+    if os.path.exists(args.holdings or P.HOLDINGS_PATH):
+        holdings = [h for h in P.load_holdings(args.holdings or P.HOLDINGS_PATH) if h["kind"] == "stock"]
+        hold_hist = {h["symbol"]: prep(b) for h, b, e in _holding_history(feed, holdings, days=1500) if b}
+    until = max(b[-1].local_timestamp().date() for b in list(hist.values()) + list(hold_hist.values()) if b)
+    since = _date(until.year - 4, until.month, min(until.day, 28))
+    counts = None
+    if args.with_news:
+        from india import news as N
+        names = dict(NAMES, **{h["symbol"]: h["name"] for h in holdings})
+        sc = N.stock_scores(sorted(set(hist) | set(hold_hist)), names, hours=168)
+        counts = {s_: v["headlines"] for s_, v in sc.items()}
+    uni = PR.build_groups(hist, idx, since, until, counts)
+    uni.update(generated=datetime.now(IST).isoformat(timespec="minutes"), feed=feed.name, failed=failed)
+    mine = PR.build_groups(hold_hist, idx, since, until, counts) if hold_hist else None
+    if not args.no_write:
+        with open(os.path.join("journal", "india-groups.json"), "w", encoding="utf-8") as fh:
+            json.dump(uni, fh, indent=1, default=str)
+        if mine:
+            with open(os.path.join("portfolio", "groups.json"), "w", encoding="utf-8") as fh:
+                json.dump(mine, fh, indent=1, default=str)
+    if args.json:
+        print(json.dumps({"universe": uni, "holdings": mine}, indent=1, default=str))
+        return 0
+    print("Stock groups by character, %s to %s (%s feed). Rules are paper watches, not advice." % (since, until, feed.name))
+    for label, doc, names in (("Your holdings", mine, {h["symbol"]: h["name"] for h in holdings}), ("Universe", uni, NAMES)):
+        if not doc:
+            continue
+        print("%s:" % label)
+        for grp in ("trending", "neutral", "reverting"):
+            syms = doc["groups"].get(grp, [])
+            if not syms:
+                continue
+            fam = PR.GROUP_RULE[grp][2]
+            st = doc["stocks"]
+            beat = sum(1 for x in syms if st[x]["rule_ret_pct"] > st[x]["hold_ret_pct"])
+            print("  %-9s %2d stocks (rule beat holding on %d; cut the drawdown on %d). Watch: %s" % (
+                grp, len(syms), beat, sum(1 for x in syms if st[x]["rule_dd_pct"] < st[x]["hold_dd_pct"]), fam))
+            print("            " + ", ".join(x + ("*" if st[x]["news_active"] else "") for x in syms))
+        print("  * news-active (6+ shock days a year%s): %s" % (
+            " or 15+ headlines a week" if counts else "", ", ".join(doc["news_active"]) or "none"))
+    if mine:
+        alerts = PR.watch_alerts(mine, hold_hist, {h["symbol"]: h["name"] for h in holdings})
+        print("Group watch signals on the latest close:" if alerts else "No group watch signals on the latest close.")
+        for a_ in alerts:
+            print("  - " + a_)
+    return 0
+
+
 # ------------------------------------------------------------------ intraday strategy lab
 
 def cmd_strategies(args, feed):
@@ -722,6 +786,11 @@ def cmd_portfolio(args, feed):
     prices = {s: a["price"] for s, a in analyses.items()}
     m = G.mark(gbook, prices)
     alerts = alerts + ["TREND " + text for key, text in trend_events]
+    groups_path = os.path.join("portfolio", "groups.json")
+    if args.final and os.path.exists(groups_path):
+        from india import profile as PR
+        with open(groups_path, encoding="utf-8") as fh:
+            alerts = alerts + PR.watch_alerts(json.load(fh), hist, {h["symbol"]: h["name"] for h in holdings})
     news = {}
     if not args.no_news:
         news, news_alerts = _holdings_news(holdings, now)
@@ -821,7 +890,7 @@ def cmd_news(args, feed):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["daily", "orb", "backtest", "research", "journal", "news", "kite-status", "portfolio",
-                                       "strategies"])
+                                       "strategies", "groups"])
     p.add_argument("action", nargs="?", help="journal: mark | resolve | replay | report; portfolio: check | replay | lab")
     p.add_argument("--holdings", help="portfolio: holdings file (default portfolio/holdings.json)")
     p.add_argument("--virtual-capital", type=float, default=100_000.0, help="portfolio: virtual book size in INR")
@@ -845,6 +914,7 @@ def main(argv=None):
     p.add_argument("--flat-by", default="15:15")
     p.add_argument("--long-only", action="store_true")
     p.add_argument("--hours", type=int, default=24, help="news lookback")
+    p.add_argument("--with-news", action="store_true", help="groups: count each stock's headlines this week (slow)")
     p.add_argument("--log", action="store_true", help="news: keep today's scores in journal/india-news-log.json")
     p.add_argument("--no-news", action="store_true", help="journal mark / portfolio check: skip the news lookup")
     p.add_argument("--show", type=int, default=10)
@@ -854,7 +924,7 @@ def main(argv=None):
     args = p.parse_args(argv)
     try:
         feed = get_feed(args.feed) if args.command not in ("news", "kite-status") else None
-        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "research": cmd_research, "journal": cmd_journal, "news": cmd_news, "kite-status": cmd_kite_status, "portfolio": cmd_portfolio, "strategies": cmd_strategies}[args.command](args, feed)
+        return {"daily": cmd_daily, "orb": cmd_orb, "backtest": cmd_backtest, "research": cmd_research, "journal": cmd_journal, "news": cmd_news, "kite-status": cmd_kite_status, "portfolio": cmd_portfolio, "strategies": cmd_strategies, "groups": cmd_groups}[args.command](args, feed)
     except (FeedError, ValueError) as e:
         print("Could not run: %s" % e, file=sys.stderr)
         return 1
